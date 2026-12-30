@@ -1,0 +1,479 @@
+{
+ "note": "Annonces BODACC réelles, réduites aux champs utiles. Aucune personne physique.",
+ "annonces": [
+  {
+   "id": "A202400931711",
+   "dateparution": "2024-05-15",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "813 140 357",
+    "813140357",
+    "841 691 801",
+    "841691801"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "Datadog France",
+     "formeJuridique": "Société par actions simplifiée",
+     "capital": {
+      "montantCapital": "10000.00",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "813 140 357"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "ACTIONDESK",
+     "numeroImmatriculation": {
+      "numeroIdentification": "841 691 801"
+     }
+    }
+   },
+   "listeetablissements": null,
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution (immatriculation d'une personne morale, uniquement)"
+    },
+    "descriptif": "Avis au Bodacc relatif au projet commun de fusion nationale. Société absorbante : Datadog France Forme : Société par actions simplifiée Adresse du siège : 21 rue de Châteaudun 75009 Paris Capital : 10000.00 EUR Numéro unique d'identification : 813140357 Lieu d'immatriculation : Paris. Société absorbee : ACTIONDESK Forme : Société par actions simplifiée Adresse du siège : 21 rue de Châteaudun 75009 Paris Capital : 100.00 EUR Numéro unique d'identification : 841691801 Lieu d'immatriculation : Paris. Evaluation de l'actif et du passif dont la transmission à la société absorbante est prévue : actif de 80000.00 EUR - passif de 460000.00 EUR. Rapport d'échange des droits sociaux : La Société Absorbante et la Société Absorbée étant des sociétés soeurs détenues à 100% par le même associé, Datadog Inc., la présente fusion sera soumise aux dispositions de l'article L. 236- 11 du Code de commerce, à condition que Datadog Inc. continue de détenir la totalité du capital de la Société Absorbée et de la Société Absorbante jusqu'à la Date d'Effet de la fusion. Conformément aux dispositions de l'article L. 236-3, II, 3° du Code de commerce, il ne sera pas procédé à l'échange des actions de la Société Absorbée contre des actions de la Société Absorbante. La fusion-absorption objet du présent traité de fusion ne sera pas rémunérée par l'émission de nouvelles actions de la Société Absorbante et ne donnera lieu à aucune augmentation de son capital ni à aucune détermination d'un rapport d'échange. Prime de fusion: néant. Date du projet commun de fusion : 07.05.2024. Date et lieu du dépôt du projet au RCS au titre de chaque société participante : Pour la société Datadog France : 13.05.2024 (au greffe du tribunal de commerce de Paris). Pour la société ACTIONDESK : 13.05.2024 (au greffe du tribunal de commerce de Paris)."
+   }
+  },
+  {
+   "id": "A201602251477",
+   "dateparution": "2016-11-18",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "429 840 853",
+    "429840853"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "Equinix France SAS",
+     "formeJuridique": "Société par actions simplifiée à associé unique",
+     "capital": {
+      "montantCapital": "58451181.86",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "429 840 853"
+     }
+    }
+   },
+   "listeprecedentproprietaire": null,
+   "listeetablissements": null,
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution (immatriculation d'une personne morale, uniquement)"
+    },
+    "descriptif": "AVIS DE PROJET DE FUSION TelecityGroup France SA Forme juridique Société anonyme Au capital de 8241990 EUR Siège social 130-190 AV DE VERDUN 9 ENERGY PARK 92400 COURBEVOIE N° RCS 424508281 RCS NANTERRE, est société absorbée. Equinix France SAS Forme juridique Société par actions simplifiée à associé unique Au capital de 58451181,86 EUR Siège social 114 RUE Ambroise Croizat 93200 ST DENIS N° RCS 429840853 RCS BOBIGNY, est société absorbante. Actif : 68799169 euros Passif : 27986741 euros Actif net apporté : 40812429 euros Rapport d'échange des droits sociaux : Equinix France SAS détenant la totalité des actions de TelecityGroup France SA depuis la date de dépôt au greffe du projet de traité de fusion, il n'y a lieu ni a établissement d'un rapport d'échange, ni à augmentation de capital, ni a constitution d'une prime de fusion. Montant prévu de la prime de fusion : -68000371 euros. Date du projet : 14/11/2016 Date du dépôt : 15/11/2015, lieu du dépôt : Greffe du Tribunal de Commerce de BOBIGNY et de NANTERRE."
+   }
+  },
+  {
+   "id": "A20140045517",
+   "dateparution": "2014-03-05",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "800 617 458",
+    "800617458",
+    "377 619 150",
+    "377619150"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "GCE",
+     "formeJuridique": "Société par actions simplifiée (à associé unique)",
+     "capital": {
+      "montantCapital": "1000",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "800 617 458"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": [
+     {
+      "typePersonne": "pm",
+      "denomination": "GCE",
+      "numeroImmatriculation": {
+       "numeroIdentification": "800 617 458"
+      }
+     },
+     {
+      "typePersonne": "pm",
+      "denomination": "SA GENERIX",
+      "numeroImmatriculation": {
+       "numeroIdentification": "377 619 150"
+      }
+     }
+    ]
+   },
+   "listeetablissements": null,
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution"
+    },
+    "descriptif": "GENERIXSociété anonyme à directoire et conseil de surveillance au capital de 12.889.566 euros Siège social : 6, rue du Moulin de Lezennes, 59650 Villeneuve d'Ascq 377 619 150 RCS Lille (« Société Apporteuse »)GCESociété par actions simplifiée unipersonnelle au capital de 1.000 euros Siège social : 6, rue du Moulin de Lezennes à 59650 Villeneuve d'Ascq 800 617 458 RCS Lille (« Société Bénéficiaire »)Avis de projet d'apport partiel d'actif(Soumis au régime juridique des scissions).Aux termes d'un acte sous seing privé en date du 26 février 2014, les sociétés Generix et GCE, ci-dessus désignées, ont établi un projet d'apport partiel d'actif soumis au régime juridique des scissions, qui consisterait à filialiser la branche complète et autonome de l'activité « ERP (Enterprise Resource Planning) » relative à la conception, à la réalisation, à l'installation et à la maintenance de progiciels de gestion intégrés de l'ensemble de l'entreprise (ci-après, la « Branche d'Activité »), exploitée par Generix, au profit de sa filiale existante et détenue à 100 % dénommée GCE, selon les termes et modalités suivantes :1.Dans ce cadre, GENERIX ferait apport à GCE de l'intégralité des biens, droits et obligations relatifs à la branche complète et autonome d'activité susvisée ;2.Cet apport serait soumis au régime juridique des scissions visé par les articles L.236-16 à L.236-21 du Code commerce ;3.Les conditions de l'apport ont été établies sur la base des comptes sociaux arrêtés au 30 septembre 2013 de GENERIX, tels qu'arrêtés par son Directoire du 21 novembre 2013. S'agissant de la société GCE, créée depuis le 25 février 2014, elle n'a encore arrêté aucun bilan et n'a eu aucune activité. Il sera donc utilisé la situation nette comptable de cette société telle qu'elle ressort à la date des présentes ;4.A la suite de l'apport de la Branche d'Activité à cette nouvelle filiale, l'intégralité du capital et des droits de vote de GCE sera cédée à la société Aurea, Inc., étant entendu qu'un engagement de cession, dont les termes ainsi que la signature ont été dûment approuvés par le conseil de surveillance ainsi que par le directoire de GENERIX, a déjà été conclu à cette fin. Les éléments d'actif et de passif de la Branche d'Activité sont apportés pour leur valeur réelle évaluée notamment sur la base des comptes semestriels de la Société Apporteuse au 30 septembre 2013, soit un montan"
+   }
+  },
+  {
+   "id": "A202302291330",
+   "dateparution": "2023-11-28",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "328 161 245",
+    "328161245",
+    "503 119 646",
+    "503119646"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "MGDIS",
+     "formeJuridique": "Société par actions simplifiée",
+     "capital": {
+      "montantCapital": "642007",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "328 161 245"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": [
+     {
+      "typePersonne": "pm",
+      "denomination": "TELMEDIA",
+      "numeroImmatriculation": {
+       "numeroIdentification": "503 119 646"
+      }
+     },
+     {
+      "typePersonne": "pm",
+      "denomination": "MGDIS",
+      "numeroImmatriculation": {
+       "numeroIdentification": "328 161 245"
+      }
+     }
+    ]
+   },
+   "listeetablissements": null,
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution (immatriculation d'une personne morale, uniquement)"
+    },
+    "descriptif": "Société MGDIS, société par actions simplifiée au capital de 642.007 €, siège social : Parc d'Innovation Bretagne Sud - Allée Nicolas Leblanc, 56000 VANNES, RCS VANNES 328 161 245. Société TELMEDIA, société à responsabilité limitée, au capital de 108.000 €, siège social : 29 rue des Marlières, 59710 AVELIN. RCS LILLE METROPOLE 503 119 646 AVIS DE PROJET DE FUSION. Aux termes d'un acte SSP en date à VANNES du 9 novembre 2023 il a été établi un projet de fusion par absorption de la société TELMEDIA par la société MGDIS. Sur la base de la situation comptable intermédiaire au 31 août 2023, l'actif apporté par la société TELMEDIA est évalué à 527.107 €, à charge d'un passif évalué à 599.682 €, soit un actif net apporté de -72.575 €. La valorisation des apports est faite sous réserve de la détermination des valeurs comptables définitives telles qu'elles seront fixées à la date d'effet de l'opération. Les opérations effectuées par la société TELEMEDIA seront prises en charge par la société MGDIS à effet du 1er janvier 2024 à 0 heure. Les titres de la société TELMEDIA étant détenus en totalité par la société MGDIS, il n'y a pas lieu à augmentation de capital, ni à rapport d'échange, ni à prime de fusion. Les créanciers des sociétés fusionnantes, dont la créance est antérieure au présent avis, pourront former opposition à cette fusion dans les conditions et délais prévus par les articles L 236-15 et R 236-11 du Code de Commerce. La société TELMEDIA sera dissoute de plein droit, sans liquidation, au jour de la réalisation définitive de la fusion. Le projet de fusion a été déposé : - au Greffe du Tribunal de Commerce de VANNES pour la société MGDIS le 21 novembre 2023. - au Greffe du Tribunal de Commerce de LILLE METROPOLE pour la société TELMEDIA le 14 novembre 2023. Pour avis."
+   }
+  },
+  {
+   "id": "A20170120413",
+   "dateparution": "2017-06-25",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "824 561 450",
+    "824561450"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "AGENA 3000 DATA MANAGEMENT",
+     "formeJuridique": "SociÃ©tÃ© par actions simplifiÃ©e Ã  associÃ© unique",
+     "capital": {
+      "montantCapital": "1000",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "824 561 450"
+     }
+    }
+   },
+   "listeprecedentproprietaire": null,
+   "listeetablissements": null,
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution (immatriculation d'une personne morale, uniquement)"
+    },
+    "descriptif": "Avis de projet de scission AVIS DE PARUTION AU BODACC D'UN PROJET D'APPORT PARTIEL D'ACTIF Aux termes d'un acte sous seing privÃ© en date Ã  CHOLET du 15 juin 2017, la sociÃ©tÃ© AGENA 3000 (SAS au capital de 1 000 000 â¬, dont le siÃ¨ge social est sis 88 rue du Paradis, 49300 CHOLET, identifiÃ©e sous le numÃ©ro 319 843 181 RCS ANGERS) et la sociÃ©tÃ© AGENA 3000 DATA MANAGEMENT (SAS au capital de 1 000 â¬, dont le siÃ¨ge social est sis 88 rue du Paradis, 49300 CHOLET, identifiÃ©e sous le numÃ©ro 824 561 450 RCS ANGERS) ont Ã©tabli un projet d'apport partiel d'actif qu'elles ont dÃ©cidÃ© de soumettre au rÃ©gime juridique des scissions en application de l'article L. 236-22 du Code de Commerce. Aux termes du contrat d'apport, la sociÃ©tÃ© AGENA 3000 fait apport Ã  la sociÃ©tÃ© AGENA 3000 DATA MANAGEMENT de sa branche complÃ¨te et autonome d'activitÃ© de gestion de donnÃ©es (avec effet rÃ©troactif au 1er janvier 2017), exploitÃ©e au sein de son siÃ¨ge social et Ã©tablissement principal sis 88 rue du Paradis, 49300 CHOLET. Selon ce projet, l'actif apportÃ© s'Ã©lÃ¨ve Ã  2 222 965,35 euros. Le passif pris en charge par la sociÃ©tÃ© AGENA 3000 DATA MANAGEMENT, bÃ©nÃ©ficiaire de l'apport, s'Ã©lÃ¨ve Ã  1 223 965,35 euros. L'actif net apportÃ© sera ainsi d'un montant de 999 000 euros. En rÃ©munÃ©ration de l'actif net apportÃ©, il sera attribuÃ© Ã  la sociÃ©tÃ© AGENA 3000, 999 000 actions, d'un euro de nominal chacune, crÃ©Ã©es par la sociÃ©tÃ© AGENA 3000 DATA MANAGEMENT dans le cadre d'une augmentation de son capital social d'un montant de 999 000 euros. Il ne sera Ã©mis aucune prime d'apport. Toutes les opÃ©rations, actives et passives, dont les biens apportÃ©s ont pu faire l'objet, effectuÃ©es entre le 1er janvier 2017 et le jour de la rÃ©alisation dÃ©finitive de l'apport, seront prises en charge par la sociÃ©tÃ© AGENA 3000 DATA MANAGEMENT. La sociÃ©tÃ© AGENA 3000 ne serait pas tenue solidairement au paiement des dettes prises en charge par la sociÃ©tÃ© AGENA 3000 DATA MANAGEMENT, Ã  l'exception du remboursement de l'emprunt d'investissement COFACE, que la sociÃ©tÃ© AGENA 3000 restera tenue solidairement de rembourser avec la sociÃ©tÃ© AGENA 3000 DATA MANAGEMENT. Les crÃ©anciers des sociÃ©tÃ©s AGENA 3000 et AGENA 3000 DATA MANAGEMENT, dont les crÃ©ances sont antÃ©rieures au prÃ©sent avis pourront former opposition dans les conditions et les dÃ©lais prÃ©vus par les a"
+   }
+  },
+  {
+   "id": "A2015006755",
+   "dateparution": "2015-04-05",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "533 080 222",
+    "533080222",
+    "439 922 741",
+    "439922741"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "DOLBY FRANCE",
+     "formeJuridique": "Société par actions simplifiée à associé unique",
+     "numeroImmatriculation": {
+      "numeroIdentification": "533 080 222"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "HIGHLANDS TECHNOLOGIES SAS",
+     "numeroImmatriculation": {
+      "numeroIdentification": "439 922 741"
+     }
+    }
+   },
+   "listeetablissements": {
+    "etablissement": {
+     "origineFonds": "Achat d'un fonds de commerce au prix stipulé de 3283383, 58 Euros",
+     "activite": "recherche, développement de systèmes de serveurs cinéma numérique et tous autres produits audio/vidéo y afférents."
+    }
+   },
+   "acte": {
+    "vente": {
+     "categorieVente": "Achat d'un établissement secondaire ou complémentaire par une personne morale"
+    }
+   }
+  },
+  {
+   "id": "A20150043720",
+   "dateparution": "2015-03-03",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "397 824 285",
+    "397824285"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "ENFANT.COM",
+     "formeJuridique": "Société en nom collectif",
+     "capital": {
+      "montantCapital": "300000",
+      "devise": "EUR"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "NOTREFAMILLE.COM",
+     "numeroImmatriculation": {
+      "numeroIdentification": "397 824 285"
+     }
+    }
+   },
+   "listeetablissements": {
+    "etablissement": {
+     "origineFonds": "Fonds acquis par achat au prix stipulé de 1350000,00 euros.",
+     "activite": "Plate-forme éditoriale dédiée aux mamans et à la famille par le biais d'internet sous l'adresse WWW.NOTREFAMILLE.COM"
+    }
+   },
+   "acte": {
+    "vente": {
+     "categorieVente": "Achat d'un fonds par une personne morale (insertion provisoire)"
+    }
+   }
+  },
+  {
+   "id": "A20110062475",
+   "dateparution": "2011-03-29",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "329 224 562",
+    "329224562",
+    "383 719 127",
+    "383719127"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "LA COMPAGNIE DE FORMATION",
+     "formeJuridique": "Société anonyme à conseil d'administration",
+     "numeroImmatriculation": {
+      "numeroIdentification": "329 224 562"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "FORTEAM FORMATION",
+     "numeroImmatriculation": {
+      "numeroIdentification": "383 719 127"
+     }
+    }
+   },
+   "listeetablissements": {
+    "etablissement": {
+     "origineFonds": "Etablissement secondaire acquis par apport au montant évalué à 151.000,00 EUR",
+     "activite": "Enseignement privé"
+    }
+   },
+   "acte": {
+    "vente": {
+     "categorieVente": "Apport d'un établissement secondaire/complémentaire (personne morale, uniquement)"
+    },
+    "descriptif": "Achat d'un fonds de commerce en date du 31.12.2010"
+   }
+  },
+  {
+   "id": "A20130056468",
+   "dateparution": "2013-03-20",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "424 690 626",
+    "424690626",
+    "388 185 068",
+    "388185068"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "MERCURIA",
+     "formeJuridique": "Société anonyme",
+     "capital": {
+      "montantCapital": "220000",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "424 690 626"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "MISMO INFORMATIQUE",
+     "numeroImmatriculation": {
+      "numeroIdentification": "388 185 068"
+     }
+    }
+   },
+   "listeetablissements": null,
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution"
+    },
+    "descriptif": "Acquisition d'une branche d'activité de \"commercialisation,maintenance, installation et formation des logiciels de la ligne 1000 de la SAGE(contrat CCS MGE SAGE)sis 9 avenue des Améthystes 44300 NANTES moyennant au prix de 156.500 euros réuni au fonds principal de la socété MERCURIA SA à compter du 01.02.2013."
+   }
+  },
+  {
+   "id": "A20250209365",
+   "dateparution": "2025-10-30",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "397555327",
+    "397 555 327",
+    "449327667",
+    "449 327 667",
+    "397555327",
+    "397 555 327"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "VERTBAUDET",
+     "formeJuridique": "Société par actions simplifiée (à associé unique)",
+     "capital": {
+      "montantCapital": "32352340",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "397 555 327"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": [
+     {
+      "typePersonne": "pm",
+      "denomination": "ENVIE DE FRAISE",
+      "numeroImmatriculation": {
+       "numeroIdentification": "449 327 667"
+      }
+     },
+     {
+      "typePersonne": "pm",
+      "denomination": "VERTBAUDET",
+      "numeroImmatriculation": {
+       "numeroIdentification": "397 555 327"
+      }
+     }
+    ]
+   },
+   "listeetablissements": null,
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution (immatriculation d'une personne morale, uniquement)"
+    },
+    "descriptif": "Avis au Bodacc relatif au projet commun de fusion nationale. Société absorbante : VERTBAUDET, Forme : société par actions simplifiée, Adresse du siège : 36, Avenue Alfred Lefrançois 59200 Tourcoing, Capital : 32.352.340 €, Numéro unique d'identification : 397 555 327, Lieu d'immatriculation : RCS Lille Métropole. Société absorbée : ENVIE DE FRAISE, Forme : société par actions simplifiée, Adresse du siège : 36, Avenue Alfred Lefrançois 59200 Tourcoing, Capital : 154.705 €, Numéro unique d'identification : 449 327 667, Lieu d'immatriculation : RCS Lille Métropole. Evaluation de l'actif et du passif dont la transmission à la société absorbante est prévue : Actif : 69.751 €, Passif : 24.732 €. Augmentation de capital de la société absorbante : La société, CVG (791 353 188 RVS LILLE METROPOLE), détenant la totalité des actions de la société absorbée et de la société absorbante, il ne sera pas procédé à l'échange des actions de la société absorbée contre des actions de la société absorbante. Il n'y aura donc pas lieu à émission d'actions de la société absorbante contre les actions de la société absorbée, ni à augmentation du capital de la société absorbante. En conséquence, il n'y a pas lieu de déterminer un rapport d'échange. Date du projet commun de fusion : 20 octobre 2025. Date et lieu du dépôt du projet au RCS au titre de chaque société participante : Pour la société absorbante : 27/10/2025 au RCS Lille Métropole. Pour la société absorbée : 27/10/2025 au RCS Lille Métropole."
+   }
+  },
+  {
+   "id": "A20100120502",
+   "dateparution": "2010-06-23",
+   "familleavis_lib": "Ventes et cessions",
+   "typeavis": "annonce",
+   "registre": [
+    "450 550 991",
+    "450550991"
+   ],
+   "listepersonnes": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "MAGELLIUM",
+     "formeJuridique": "Société par Actions Simplifiée",
+     "capital": {
+      "montantCapital": "250000.00",
+      "devise": "EUR"
+     },
+     "numeroImmatriculation": {
+      "numeroIdentification": "450 550 991"
+     }
+    }
+   },
+   "listeprecedentproprietaire": {
+    "personne": {
+     "typePersonne": "pm",
+     "denomination": "MAGELLIUM",
+     "numeroImmatriculation": {
+      "numeroIdentification": "450 550 991"
+     }
+    }
+   },
+   "listeetablissements": {
+    "etablissement": {
+     "origineFonds": "Nouvelle branche d'activité. Fonds acquis par achat au prix stipulé de 300000 EUR",
+     "activite": "Etudes scientifiques et techniques, conception réalisation édition commercialisation et maintenance de systèmes informatiques. Conseil et formation. Branche d'activité logicielle."
+    }
+   },
+   "acte": {
+    "vente": {
+     "categorieVente": "Autre achat, apport, attribution"
+    },
+    "descriptif": "Modification de l'activité."
+   }
+  }
+ ]
+}

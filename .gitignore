@@ -1,0 +1,10 @@
+# la base, les réglages et les clés restent sur l'ordinateur
+data/
+.env
+# ce qui est relevé à la main dans des documents officiels, et les essais qui s'en servent
+seme/
+tests/prive/
+# la copie de travail et ses comptes d'essai
+tests/copie.mjs
+tests/comptes-essai.json
+*.mp4

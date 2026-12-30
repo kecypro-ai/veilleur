@@ -1,0 +1,16 @@
+{
+  "name": "veilleur",
+  "version": "1.0.0",
+  "description": "Chaque nuit, Veilleur lit les annonces légales et dit quelles sociétés tech rentables ont bougé.",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Kecy Khan",
+  "repository": "github:kecypro-ai/veilleur",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node veilleur.mjs serveur",
+    "nuit": "node veilleur.mjs nuit",
+    "test": "node --test \"tests/**/*.test.mjs\""
+  }
+}

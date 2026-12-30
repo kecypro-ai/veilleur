@@ -1,0 +1,20 @@
+Copyright (c) 2026 Kecy Khan. Tous droits réservés.
+
+Ce code est public pour être lu et essayé sur son propre ordinateur, à titre personnel.
+Toute autre utilisation (copie dans un autre projet, redistribution, usage commercial,
+mise en ligne) demande un accord écrit.
+
+Le logiciel est fourni tel quel, sans garantie. Ses chiffres viennent de sources
+publiques et peuvent être faux ou incomplets. Ils ne sont pas un conseil en investissement.
+
+Ne sont pas concernés :
+- la police Hanken Grotesk (public/hanken*.woff2), sous licence SIL Open Font License, voir public/OFL.txt ;
+- les extraits de données de tests/fixtures, issus de sources publiques sous Licence Ouverte, voir docs/mode-d-emploi.md.
+
+---
+
+Copyright (c) 2026 Kecy Khan. All rights reserved.
+
+This code is public so that it can be read and tried on your own computer, for personal use.
+Any other use (copying it into another project, redistribution, commercial use, hosting)
+requires written permission. It is provided as is, without warranty, and is not investment advice.

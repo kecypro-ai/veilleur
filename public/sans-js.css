@@ -1,0 +1,2 @@
+.sans-js { display: inline-flex !important; } .avec-js { display: none !important; }
+.consigne:not(:has([value="ecartee"]:checked)) .consigne-ecart { display: grid; }
