@@ -11,54 +11,117 @@ import { dateCourte, dateLongue, entier, millions, part, pluriel } from "../outi
 import { Html, h } from "../web.mjs";
 import { champJeton, chiffres as chiffresDe, gabarit, icone, marque, metierNom, vide } from "./commun.mjs";
 
-const seuil = (ctx, { titre, sous, corps, pied = "", statut = 200 }) => gabarit(ctx, { titre, statut, public: true, classe: "p-entree", corps: h`<div class="entree"><a class="marque" href="/" aria-label="Veilleur, accueil">${marque}</a><h1>${titre}</h1>${sous ? h`<p>${sous}</p>` : ""}${corps}${pied}</div>` });
-const erreurDe = e => (e ? h`<p class="annonce annonce-non" role="alert">${icone("alerte")}${e}</p>` : "");
-const champMdp = (id, titre, auto) => h`<div class="champ"><label for="${id}">${titre}</label><input id="${id}" type="password" name="mdp" required ${auto === "new-password" ? h`minlength="${LONGUEUR_MIN}" aria-describedby="${id}-aide"` : ""} maxlength="200" autocomplete="${auto}">${auto === "new-password" ? h`<p id="${id}-aide">${LONGUEUR_MIN} caractères au moins. Une phrase est plus simple à retenir.</p>` : ""}</div>`;
+const seuil = (ctx, { titre, sous, corps, pied = "", statut = 200 }) =>
+  gabarit(ctx, {
+    titre,
+    statut,
+    public: true,
+    classe: "p-entree",
+    corps: h`<div class="entree"><a class="marque" href="/" aria-label="Veilleur, accueil">${marque}</a><h1>${titre}</h1>${sous ? h`<p>${sous}</p>` : ""}${corps}${pied}</div>`,
+  });
+const erreurDe = (e) => (e ? h`<p class="annonce annonce-non" role="alert">${icone("alerte")}${e}</p>` : "");
+const champMdp = (id, titre, auto) =>
+  h`<div class="champ"><label for="${id}">${titre}</label><input id="${id}" type="password" name="mdp" required ${auto === "new-password" ? h`minlength="${LONGUEUR_MIN}" aria-describedby="${id}-aide"` : ""} maxlength="200" autocomplete="${auto}">${auto === "new-password" ? h`<p id="${id}-aide">${LONGUEUR_MIN} caractères au moins. Une phrase est plus simple à retenir.</p>` : ""}</div>`;
 
 // Trois métiers, trois façons de chercher : le bon point de départ, que l'on ajuste ensuite.
-const choixMetier = (choisi, propres = false) => h`<fieldset class="metiers-choix"><legend>Vous êtes</legend>${propres ? h`<label><input type="radio" name="modele" value="visite"${choisi === "visite" ? new Html(" checked") : ""}><span><strong>Garder mes critères</strong><small>Ceux que vous avez réglés pendant la visite.</small></span></label>` : ""}${MODELES.map(m => h`<label><input type="radio" name="modele" value="${m.cle}"${m.cle === choisi ? new Html(" checked") : ""}><span><strong>${m.cle === "vide" ? "Autre chose" : m.nom}</strong><small>${m.cle === "vide" ? "Vous poserez vos critères vous-même." : m.aide}</small></span></label>`)}</fieldset>`;
+const choixMetier = (choisi, propres = false) =>
+  h`<fieldset class="metiers-choix"><legend>Vous êtes</legend>${propres ? h`<label><input type="radio" name="modele" value="visite"${choisi === "visite" ? new Html(" checked") : ""}><span><strong>Garder mes critères</strong><small>Ceux que vous avez réglés pendant la visite.</small></span></label>` : ""}${MODELES.map((m) => h`<label><input type="radio" name="modele" value="${m.cle}"${m.cle === choisi ? new Html(" checked") : ""}><span><strong>${m.cle === "vide" ? "Autre chose" : m.nom}</strong><small>${m.cle === "vide" ? "Vous poserez vos critères vous-même." : m.aide}</small></span></label>`)}</fieldset>`;
 
-const reprendre = (suite, suivre) => h`<input type="hidden" name="suite" value="${suite}">${suivre ? h`<input type="hidden" name="suivre" value="${suivre}">` : ""}`;
-const sansCompte = lien => (lien ? h`<p class="meta"><a href="${lien}">Continuer sans compte</a></p>` : "");
-export const pageConnexion = (ctx, { erreur, courriel = "", suite = "", suivre = "", continuer = "" } = {}) => seuil(ctx, {
-  titre: "Se connecter", statut: erreur ? 401 : 200,
-  corps: h`${erreurDe(erreur)}<form class="pile" method="post" action="/connexion">${reprendre(suite, suivre)}<div class="champ"><label for="courriel">Adresse mail</label><input id="courriel" type="email" name="courriel" value="${courriel}" required autocomplete="username" maxlength="190"${courriel ? "" : h` autofocus`}></div>${champMdp("mdp", "Mot de passe", "current-password")}<button class="bouton plein">Se connecter</button></form>`,
-  pied: h`<p class="meta">Mot de passe oublié ? La personne qui vous a invité peut vous envoyer un nouveau lien.</p>${sansCompte(continuer)}`,
-});
-export const pagePremierCompte = (ctx, { erreur, nom = "", courriel = "", espace = "Mon espace", modele = MODELES[0].cle, societes, suite = "", suivre = "", nomSuivi = "", propres = false, continuer = "" } = {}) => seuil(ctx, {
-  titre: continuer ? "Créer un compte" : "Ouvrir Veilleur", statut: erreur ? 400 : 200, sous: continuer ? `${nomSuivi ? `Pour suivre ${nomSuivi}, il faut un compte.` : "Il sert à garder : les sociétés que vous suivez, vos motifs, vos notes, vos critères."} Il reste sur cet ordinateur.` : societes ? `${pluriel(societes, "société")} et leur passé sont déjà chargés. Il reste à créer votre compte, sur cet ordinateur.` : "Créez votre compte, sur cet ordinateur.",
-  corps: h`${erreurDe(erreur)}<form class="pile" method="post" action="/premier-compte">${reprendre(suite, suivre)}<div class="champ"><label for="nom">Votre nom</label><input id="nom" name="nom" value="${nom}" required maxlength="80" autocomplete="name"></div><div class="champ"><label for="courriel">Adresse mail</label><input id="courriel" type="email" name="courriel" value="${courriel}" required autocomplete="username" maxlength="190"><p>Elle sert à vous connecter. Rien n'y est envoyé.</p></div>${champMdp("mdp", "Mot de passe", "new-password")}<div class="champ"><label for="espace">Nom de votre espace</label><input id="espace" name="espace" value="${espace}" required maxlength="80"></div>${choixMetier(modele, propres)}<button class="bouton plein">Créer mon compte</button></form>`,
-  pied: sansCompte(continuer),
-});
-export const pageInvitation = (ctx, { invitation: i, jeton, erreur, nom = "", modele = null }) => seuil(ctx, {
-  titre: i.utilisateur ? "Nouveau mot de passe" : `Rejoindre ${i.espace_nom}`, statut: erreur ? 400 : 200, sous: i.utilisateur ? h`Pour le compte ${i.courriel}.` : h`Votre compte sera ouvert avec l'adresse ${i.courriel}.`,
-  corps: h`${erreurDe(erreur)}<form class="pile" method="post" action="/invitation/${jeton}"><input type="hidden" name="courriel" value="${i.courriel}" autocomplete="username">${i.utilisateur ? "" : h`<div class="champ"><label for="nom">Votre nom</label><input id="nom" name="nom" value="${nom}" required maxlength="80" autocomplete="name"></div>`}${champMdp("mdp", "Mot de passe", "new-password")}${modele ? choixMetier(modele) : ""}<button class="bouton plein">${i.utilisateur ? "Enregistrer" : "Créer mon compte"}</button></form>`,
-});
-const DIRE = { 400: ["Demande incomplète", "Il manque une information. Revenez en arrière et réessayez."], 403: ["Accès refusé", "Cette page ne vous est pas ouverte, ou elle est restée ouverte trop longtemps. Rechargez-la et réessayez."], 404: ["Page introuvable", "Cette adresse ne mène nulle part."], 405: ["Demande inattendue", "Revenez en arrière et réessayez."], 503: ["Un instant", "Trop de demandes arrivent en même temps. Réessayez dans quelques secondes."], 410: ["Lien expiré", "Cette invitation a déjà servi, ou date de plus de sept jours. Demandez-en une nouvelle."], 413: ["Texte trop long", "Raccourcissez-le et réessayez."], 415: ["Demande inattendue", "Revenez en arrière et réessayez."], 429: ["Trop de demandes", "Attendez quelques minutes avant de recommencer."], 500: ["Quelque chose a cassé", "L'erreur est notée dans le journal du serveur. Vos données sont intactes."] };
+const reprendre = (suite, suivre) =>
+  h`<input type="hidden" name="suite" value="${suite}">${suivre ? h`<input type="hidden" name="suivre" value="${suivre}">` : ""}`;
+const sansCompte = (lien) => (lien ? h`<p class="meta"><a href="${lien}">Continuer sans compte</a></p>` : "");
+export const pageConnexion = (ctx, { erreur, courriel = "", suite = "", suivre = "", continuer = "" } = {}) =>
+  seuil(ctx, {
+    titre: "Se connecter",
+    statut: erreur ? 401 : 200,
+    corps: h`${erreurDe(erreur)}<form class="pile" method="post" action="/connexion">${reprendre(suite, suivre)}<div class="champ"><label for="courriel">Adresse mail</label><input id="courriel" type="email" name="courriel" value="${courriel}" required autocomplete="username" maxlength="190"${courriel ? "" : h` autofocus`}></div>${champMdp("mdp", "Mot de passe", "current-password")}<button class="bouton plein">Se connecter</button></form>`,
+    pied: h`<p class="meta">Mot de passe oublié ? La personne qui vous a invité peut vous envoyer un nouveau lien.</p>${sansCompte(continuer)}`,
+  });
+export const pagePremierCompte = (
+  ctx,
+  {
+    erreur,
+    nom = "",
+    courriel = "",
+    espace = "Mon espace",
+    modele = MODELES[0].cle,
+    societes,
+    suite = "",
+    suivre = "",
+    nomSuivi = "",
+    propres = false,
+    continuer = "",
+  } = {},
+) =>
+  seuil(ctx, {
+    titre: continuer ? "Créer un compte" : "Ouvrir Veilleur",
+    statut: erreur ? 400 : 200,
+    sous: continuer
+      ? `${nomSuivi ? `Pour suivre ${nomSuivi}, il faut un compte.` : "Il sert à garder : les sociétés que vous suivez, vos motifs, vos notes, vos critères."} Il reste sur cet ordinateur.`
+      : societes
+        ? `${pluriel(societes, "société")} et leur passé sont déjà chargés. Il reste à créer votre compte, sur cet ordinateur.`
+        : "Créez votre compte, sur cet ordinateur.",
+    corps: h`${erreurDe(erreur)}<form class="pile" method="post" action="/premier-compte">${reprendre(suite, suivre)}<div class="champ"><label for="nom">Votre nom</label><input id="nom" name="nom" value="${nom}" required maxlength="80" autocomplete="name"></div><div class="champ"><label for="courriel">Adresse mail</label><input id="courriel" type="email" name="courriel" value="${courriel}" required autocomplete="username" maxlength="190"><p>Elle sert à vous connecter. Rien n'y est envoyé.</p></div>${champMdp("mdp", "Mot de passe", "new-password")}<div class="champ"><label for="espace">Nom de votre espace</label><input id="espace" name="espace" value="${espace}" required maxlength="80"></div>${choixMetier(modele, propres)}<button class="bouton plein">Créer mon compte</button></form>`,
+    pied: sansCompte(continuer),
+  });
+export const pageInvitation = (ctx, { invitation: i, jeton, erreur, nom = "", modele = null }) =>
+  seuil(ctx, {
+    titre: i.utilisateur ? "Nouveau mot de passe" : `Rejoindre ${i.espace_nom}`,
+    statut: erreur ? 400 : 200,
+    sous: i.utilisateur ? h`Pour le compte ${i.courriel}.` : h`Votre compte sera ouvert avec l'adresse ${i.courriel}.`,
+    corps: h`${erreurDe(erreur)}<form class="pile" method="post" action="/invitation/${jeton}"><input type="hidden" name="courriel" value="${i.courriel}" autocomplete="username">${i.utilisateur ? "" : h`<div class="champ"><label for="nom">Votre nom</label><input id="nom" name="nom" value="${nom}" required maxlength="80" autocomplete="name"></div>`}${champMdp("mdp", "Mot de passe", "new-password")}${modele ? choixMetier(modele) : ""}<button class="bouton plein">${i.utilisateur ? "Enregistrer" : "Créer mon compte"}</button></form>`,
+  });
+const DIRE = {
+  400: ["Demande incomplète", "Il manque une information. Revenez en arrière et réessayez."],
+  403: ["Accès refusé", "Cette page ne vous est pas ouverte, ou elle est restée ouverte trop longtemps. Rechargez-la et réessayez."],
+  404: ["Page introuvable", "Cette adresse ne mène nulle part."],
+  405: ["Demande inattendue", "Revenez en arrière et réessayez."],
+  503: ["Un instant", "Trop de demandes arrivent en même temps. Réessayez dans quelques secondes."],
+  410: ["Lien expiré", "Cette invitation a déjà servi, ou date de plus de sept jours. Demandez-en une nouvelle."],
+  413: ["Texte trop long", "Raccourcissez-le et réessayez."],
+  415: ["Demande inattendue", "Revenez en arrière et réessayez."],
+  429: ["Trop de demandes", "Attendez quelques minutes avant de recommencer."],
+  500: ["Quelque chose a cassé", "L'erreur est notée dans le journal du serveur. Vos données sont intactes."],
+};
 export function pageErreur(ctx, statut, message) {
-  const [titre, sous] = DIRE[statut] || DIRE[500], retour = h`<a class="bouton" href="${ctx.u ? "/matin" : "/"}">Revenir à l'accueil</a>`;
-  return ctx.u ? gabarit(ctx, { titre, statut, corps: h`<div class="creux seul"><h1>${titre}</h1><p>${message || sous}</p>${retour}</div>` }) : seuil(ctx, { titre, statut, sous: message || sous, corps: retour });
+  const [titre, sous] = DIRE[statut] || DIRE[500],
+    retour = h`<a class="bouton" href="${ctx.u ? "/matin" : "/"}">Revenir à l'accueil</a>`;
+  return ctx.u
+    ? gabarit(ctx, { titre, statut, corps: h`<div class="creux seul"><h1>${titre}</h1><p>${message || sous}</p>${retour}</div>` })
+    : seuil(ctx, { titre, statut, sous: message || sous, corps: retour });
 }
 
 /* ---------- Page publique ---------- */
 // Une fenêtre pour mille annonces lues ce mois-ci. Allumées : la place que prennent celles qui parlent d'une société surveillée. Les positions n'ont pas de sens.
 function facade(lues, retenues) {
-  const colonnes = 24, L = 24, H = 34, n = Math.min(480, Math.max(48, Math.round(lues / 1000))), vives = Math.max(1, Math.ceil(retenues / 1000)), rangs = Math.ceil(n / colonnes), places = new Set();
+  const colonnes = 24,
+    L = 24,
+    H = 34,
+    n = Math.min(480, Math.max(48, Math.round(lues / 1000))),
+    vives = Math.max(1, Math.ceil(retenues / 1000)),
+    rangs = Math.ceil(n / colonnes),
+    places = new Set();
   for (let i = 0; places.size < vives; i++) places.add(Math.floor((((i + 1) * 0.6180339887 + 0.06) % 1) * n));
   return h`<figure class="facade"><svg viewBox="0 0 ${colonnes * L - 12} ${rangs * H - 14}" aria-hidden="true">${Array.from({ length: n }, (_, i) => h`<rect x="${(i % colonnes) * L}" y="${Math.floor(i / colonnes) * H}" width="12" height="20" rx="2"${places.has(i) ? h` class="allumee"` : ""}/>`)}</svg>
     <figcaption>Une fenêtre pour mille annonces lues en un mois, ${entier(lues)} en tout. Les ${entier(retenues)} qui parlent d'une société surveillée tiennent dans ${vives > 1 ? `les ${vives} qui sont allumées` : "celle qui est allumée"}.</figcaption></figure>`;
 }
 // Une vraie ligne du logiciel, sans le nom : le métier et la région suffisent à comprendre.
-const masquee = (s, quand, fait, chiffres) => h`<article class="ligne"><div class="ligne-nom"><span class="masque"><span class="sr">Nom masqué</span></span><p class="meta">${[metierNom(s), REGIONS[s.region]].filter(Boolean).join(", ")}</p></div><ul class="faits"><li class="fait fait-fort"><span class="meta">${quand}</span><p>${fait}</p></li></ul>${chiffres}</article>`;
+const masquee = (s, quand, fait, chiffres) =>
+  h`<article class="ligne"><div class="ligne-nom"><span class="masque"><span class="sr">Nom masqué</span></span><p class="meta">${[metierNom(s), REGIONS[s.region]].filter(Boolean).join(", ")}</p></div><ul class="faits"><li class="fait fait-fort"><span class="meta">${quand}</span><p>${fait}</p></li></ul>${chiffres}</article>`;
 function extrait({ mouvement: m, grandie: g }, aujourdhui) {
   const d = m && direEvenement(m.e);
   return h`<div class="lignes">${m ? masquee(m.s, h`<time datetime="${m.e.date}">${dateCourte(m.e.date, aujourdhui)}</time>`, h`<strong>${d.titre}.</strong> ${d.suite}`, chiffresDe(m.s, aujourdhui)) : ""}
     ${g ? masquee(g.s, "Elle revient", h`<strong>Elle fait maintenant ${millions(g.s.ebe)} d'EBE, contre ${millions(g.avant.ebe)} un an plus tôt.</strong> Écartée l'an dernier comme trop petite, elle serait revenue toute seule.`, chiffresDe(g.s, aujourdhui)) : ""}</div>`;
 }
 export function pagePublique(ctx, { chiffres: c, mois, exemples = {}, visite = false }) {
-  const acces = CONTACT ? h`<a class="bouton plein" href="mailto:${CONTACT}">Demander un accès</a>` : "", entrer = classe => h`<a class="${classe}" href="/connexion">Se connecter</a>`;
+  const acces = CONTACT ? h`<a class="bouton plein" href="mailto:${CONTACT}">Demander un accès</a>` : "",
+    entrer = (classe) => h`<a class="${classe}" href="/connexion">Se connecter</a>`;
   const promesse = (titre, texte) => h`<div><dt>${titre}</dt><dd>${texte}</dd></div>`;
-  return gabarit(ctx, { titre: "Veilleur lit les annonces légales pendant que vous dormez", public: true, classe: "p-publique", corps: h`
+  return gabarit(ctx, {
+    titre: "Veilleur lit les annonces légales pendant que vous dormez",
+    public: true,
+    classe: "p-publique",
+    corps: h`
     <section class="ouverture"><div class="ouverture-dedans"><header><a class="marque" href="/" aria-label="Veilleur">${marque}</a>${acces ? entrer("bouton petit") : ""}</header>
       <div class="ouverture-mots"><h1>Il lit les annonces légales pendant que vous dormez.</h1><p>Chaque nuit, Veilleur lit toutes les annonces légales parues en France. Le matin, vous voyez les sociétés qui correspondent à ce que vous cherchez, et ce qui vient de changer chez elles.</p>
         <div class="cote-a-cote">${visite ? h`<a class="bouton plein" href="/matin">Visiter sans compte</a>${acces ? acces : ""}${entrer("bouton")}` : h`${acces || entrer("bouton plein")}<a class="bouton" href="/sources">D'où viennent les données</a>`}</div></div>
@@ -77,27 +140,93 @@ export function pagePublique(ctx, { chiffres: c, mois, exemples = {}, visite = f
         ${promesse("Votre liste, telle quelle", "Collez vos lignes d'Excel, avec des SIREN ou de simples noms. Veilleur reconnaît les sociétés et les surveille.")}
         ${promesse("Des dossiers lus à la main", "Quand une société mérite mieux qu'une alerte, ses actes sont lus en entier. Le dossier reste dans votre espace.")}</dl></section>
       ${PRIX ? h`<section class="prix"><h2>${PRIX}</h2><p>Un espace pour toute votre équipe. Vos critères, vos suivis et vos notes ne sont visibles que par vous.</p>${acces}</section>` : ""}
-    </div><footer class="pied"><p>Huit sources publiques, dont le BODACC, le registre national des entreprises et les comptes déposés à l'INPI. <a href="/sources">Ce que Veilleur ne voit pas</a></p></footer>` });
+    </div><footer class="pied"><p>Huit sources publiques, dont le BODACC, le registre national des entreprises et les comptes déposés à l'INPI. <a href="/sources">Ce que Veilleur ne voit pas</a></p></footer>`,
+  });
 }
 
 function lignesSources(c) {
-  const de = cle => c.sources.get(cle) || {}, lu = cle => (de(cle).publie || de(cle).lu || "");
+  const de = (cle) => c.sources.get(cle) || {},
+    lu = (cle) => de(cle).publie || de(cle).lu || "";
   return [
-    { nom: "BODACC", par: "Journal officiel", lien: "https://www.bodacc.fr", quoi: "Capital, dirigeants, dépôts de comptes, procédures, ventes, fusions, radiations", societes: c.societes, jour: c.jour, rythme: "chaque nuit" },
-    { nom: "Registre national des entreprises", par: "Insee, INPI et État", lien: "https://annuaire-entreprises.data.gouv.fr", quoi: "Identité, métier, effectif, convention collective, sociétés qui président ou siègent", societes: c.societes, jour: c.univers, rythme: "chaque semaine, et la nuit pour celles qui bougent" },
-    { nom: "Comptes déposés, chiffres clés", par: "INPI et BCE", lien: "https://data.economie.gouv.fr/explore/dataset/ratios_inpi_bce/", quoi: "CA, EBE, EBIT, résultat, fonds propres, délais de paiement", societes: c.avecComptes, jour: c.comptes, rythme: "quand le fichier change" },
-    { nom: "Comptes déposés, ligne par ligne", par: "INPI, réunis par Signaux Faibles", lien: PAGE_BILANS, quoi: "Trésorerie, dettes, abonnements encaissés d'avance, export, salaires, bilan complet", societes: de("bilans").societes, jour: lu("bilans"), rythme: "quand le fichier change" },
-    { nom: "Marchés publics", par: "ministère de l'Économie", lien: PAGE_MARCHES, quoi: "Marchés gagnés, acheteurs, durée, montant ou plafond", societes: de("marches").societes, jour: lu("marches"), rythme: "quand le fichier change" },
-    { nom: "Registre mondial des entreprises", par: "GLEIF", lien: "https://search.gleif.org", quoi: "Maison mère déclarée par la société, ou la raison de ne pas la nommer", societes: de("groupes").societes, jour: lu("groupes"), rythme: "chaque semaine" },
-    { nom: "Sociétés de gestion agréées", par: "Autorité des marchés financiers", lien: PAGE_GERANTS, quoi: "Lesquelles, parmi les sociétés qui siègent ou président, gèrent vraiment des fonds", societes: de("gerants").societes, jour: lu("gerants"), rythme: "chaque semaine" },
-    { nom: "Index de l'égalité professionnelle", par: "ministère du Travail", lien: "https://egapro.travail.gouv.fr", quoi: "Tranche d'effectif déclarée, à partir de 50 salariés", societes: de("effectifs").societes, jour: lu("effectifs"), rythme: "chaque mois" },
+    {
+      nom: "BODACC",
+      par: "Journal officiel",
+      lien: "https://www.bodacc.fr",
+      quoi: "Capital, dirigeants, dépôts de comptes, procédures, ventes, fusions, radiations",
+      societes: c.societes,
+      jour: c.jour,
+      rythme: "chaque nuit",
+    },
+    {
+      nom: "Registre national des entreprises",
+      par: "Insee, INPI et État",
+      lien: "https://annuaire-entreprises.data.gouv.fr",
+      quoi: "Identité, métier, effectif, convention collective, sociétés qui président ou siègent",
+      societes: c.societes,
+      jour: c.univers,
+      rythme: "chaque semaine, et la nuit pour celles qui bougent",
+    },
+    {
+      nom: "Comptes déposés, chiffres clés",
+      par: "INPI et BCE",
+      lien: "https://data.economie.gouv.fr/explore/dataset/ratios_inpi_bce/",
+      quoi: "CA, EBE, EBIT, résultat, fonds propres, délais de paiement",
+      societes: c.avecComptes,
+      jour: c.comptes,
+      rythme: "quand le fichier change",
+    },
+    {
+      nom: "Comptes déposés, ligne par ligne",
+      par: "INPI, réunis par Signaux Faibles",
+      lien: PAGE_BILANS,
+      quoi: "Trésorerie, dettes, abonnements encaissés d'avance, export, salaires, bilan complet",
+      societes: de("bilans").societes,
+      jour: lu("bilans"),
+      rythme: "quand le fichier change",
+    },
+    {
+      nom: "Marchés publics",
+      par: "ministère de l'Économie",
+      lien: PAGE_MARCHES,
+      quoi: "Marchés gagnés, acheteurs, durée, montant ou plafond",
+      societes: de("marches").societes,
+      jour: lu("marches"),
+      rythme: "quand le fichier change",
+    },
+    {
+      nom: "Registre mondial des entreprises",
+      par: "GLEIF",
+      lien: "https://search.gleif.org",
+      quoi: "Maison mère déclarée par la société, ou la raison de ne pas la nommer",
+      societes: de("groupes").societes,
+      jour: lu("groupes"),
+      rythme: "chaque semaine",
+    },
+    {
+      nom: "Sociétés de gestion agréées",
+      par: "Autorité des marchés financiers",
+      lien: PAGE_GERANTS,
+      quoi: "Lesquelles, parmi les sociétés qui siègent ou président, gèrent vraiment des fonds",
+      societes: de("gerants").societes,
+      jour: lu("gerants"),
+      rythme: "chaque semaine",
+    },
+    {
+      nom: "Index de l'égalité professionnelle",
+      par: "ministère du Travail",
+      lien: "https://egapro.travail.gouv.fr",
+      quoi: "Tranche d'effectif déclarée, à partir de 50 salariés",
+      societes: de("effectifs").societes,
+      jour: lu("effectifs"),
+      rythme: "chaque mois",
+    },
   ];
 }
 export function pageSources(ctx, { chiffres: c }) {
   const bilans = c.sources.get("bilans");
   const corps = h`<header class="page-tete"><h1>Sources et limites</h1><p>Veilleur ne prédit rien et ne juge personne. Il lit ce qui est public, le date, et dit ce qui manque.</p></header>
     <div class="lecture"><section><h2>Ce qu'il lit</h2><p>Huit sources publiques, gratuites et ouvertes. Rien n'est acheté, ni copié d'un annuaire privé.</p><div class="defile"><table class="tableau sources"><thead><tr><th scope="col">Source</th><th scope="col">Ce qu'on y trouve</th><th scope="col" class="num large-seul">Sociétés</th><th scope="col">À jour au</th></tr></thead><tbody>
-      ${lignesSources(c).map(l => h`<tr><th scope="row"><a href="${l.lien}" target="_blank" rel="noopener noreferrer">${l.nom}</a><span class="meta">${l.par}</span></th><td>${l.quoi}</td><td class="num large-seul">${l.societes ? entier(l.societes) : vide("–")}</td><td>${l.jour ? dateCourte(l.jour) : vide("pas encore lue")}<span class="meta">${l.rythme}</span></td></tr>`)}</tbody></table></div></section>
+      ${lignesSources(c).map((l) => h`<tr><th scope="row"><a href="${l.lien}" target="_blank" rel="noopener noreferrer">${l.nom}</a><span class="meta">${l.par}</span></th><td>${l.quoi}</td><td class="num large-seul">${l.societes ? entier(l.societes) : vide("–")}</td><td>${l.jour ? dateCourte(l.jour) : vide("pas encore lue")}<span class="meta">${l.rythme}</span></td></tr>`)}</tbody></table></div></section>
     <section><h2>Comment c'est vérifié</h2><ul class="puces"><li>Une société est reconnue par son numéro SIREN, jamais par son nom.</li>
       ${bilans?.detail.justes ? h`<li>Chaque bilan est recompté : l'actif doit égaler le passif, et chaque total ses lignes. Sur ${entier(bilans.detail.bilans)} bilans, ${part(bilans.detail.justes / bilans.detail.bilans)} tombent juste partout. Pour les autres, le chiffre douteux n'est pas montré.</li>` : ""}
       ${bilans?.detail.capitaux ? h`<li>Le capital du bilan est comparé à celui des annonces légales, deux sources qui ne se copient pas. Ils sont d'accord dans ${part(bilans.detail.confirmes / bilans.detail.capitaux)} des cas, sur ${entier(bilans.detail.capitaux)} bilans.</li>` : ""}
@@ -121,8 +250,13 @@ export function pageSources(ctx, { chiffres: c }) {
       <div class="defile"><table class="tableau"><thead><tr><th scope="col">Signe</th><th scope="col" class="num">Avec ce signe</th><th scope="col" class="num">Sans</th></tr></thead><tbody><tr><th scope="row">Le capital baisse</th><td class="num">5,7 %</td><td class="num">4,5 %</td></tr><tr><th scope="row">Un investisseur est là depuis cinq ans</th><td class="num">5,4 %</td><td class="num">5,3 %</td></tr><tr><th scope="row">Les deux ensemble</th><td class="num">21 %</td><td class="num">5 %</td></tr></tbody></table></div>
       <p>Seul, aucun signe ne dit grand-chose. Les deux ensemble sont un indice, pas une preuve : ça ne fait que 5 sociétés sur 24, et trois des 24 étaient connues d'avance.</p>
       <p>Un autre signe, le facturé : le CA de l'année, plus la hausse des abonnements déjà payés pour la suite. Nous avons comparé 195 paires d'exercices partis de la même croissance. L'année d'après, le CA monte de 11 % quand le facturé traînait, de 15 % sinon. C'est un indice léger : quatre fois sur dix, c'est l'inverse.</p></section>
-    <section><h2>Ce qu'il ne voit pas</h2><ul class="invisibles">${INVISIBLE.map(t => h`<li>${icone("inconnu")}<span>${t}</span></li>`)}<li>${icone("inconnu")}<span>Les comptes confidentiels, près d'un dépôt sur deux</span></li><li>${icone("inconnu")}<span>Un acte entre son dépôt au greffe et la parution de l'annonce, parfois deux mois</span></li></ul></section>
+    <section><h2>Ce qu'il ne voit pas</h2><ul class="invisibles">${INVISIBLE.map((t) => h`<li>${icone("inconnu")}<span>${t}</span></li>`)}<li>${icone("inconnu")}<span>Les comptes confidentiels, près d'un dépôt sur deux</span></li><li>${icone("inconnu")}<span>Un acte entre son dépôt au greffe et la parution de l'annonce, parfois deux mois</span></li></ul></section>
     <section><h2>Les personnes</h2><p>Veilleur suit des sociétés. Les noms de personnes sont retirés à la lecture, avant d'enregistrer quoi que ce soit. Pour les reconnaître, il s'appuie sur la <a href="https://public.opendatasoft.com/explore/dataset/demographyref-france-prenoms-departement-millesime/" target="_blank" rel="noopener noreferrer">liste des prénoms donnés en France</a>, publiée par l'Insee. Dans le doute il se tait, même quand c'est une société qui porte ce nom. Si une personne passe entre les mailles, signalez-le : elle sera effacée.</p></section></div>`;
-  return gabarit(ctx, { titre: "Sources et limites", public: true, corps: ctx.u ? corps : h`<p class="retour"><a href="/">${icone("retour")}Accueil</a></p>${corps}`, classe: "p-etroit" });
+  return gabarit(ctx, {
+    titre: "Sources et limites",
+    public: true,
+    corps: ctx.u ? corps : h`<p class="retour"><a href="/">${icone("retour")}Accueil</a></p>${corps}`,
+    classe: "p-etroit",
+  });
 }
 export { champJeton };

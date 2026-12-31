@@ -8,7 +8,8 @@ import { DatabaseSync, backup } from "node:sqlite";
 import { DONNEES } from "./config.mjs";
 import { instant } from "./outils.mjs";
 
-export const VERSIONS = [`
+export const VERSIONS = [
+  `
 CREATE TABLE societe (
   siren TEXT PRIMARY KEY, nom TEXT NOT NULL, enseigne TEXT, recherche TEXT NOT NULL, naf TEXT, naf25 TEXT, metier TEXT NOT NULL,
   region TEXT, departement TEXT, ville TEXT, nature TEXT, creation TEXT, effectif TEXT, categorie TEXT, etat TEXT, finances TEXT,
@@ -75,12 +76,15 @@ CREATE TABLE dossier (id INTEGER PRIMARY KEY, espace INTEGER NOT NULL REFERENCES
 CREATE TABLE courrier (id INTEGER PRIMARY KEY, espace INTEGER NOT NULL REFERENCES espace ON DELETE CASCADE, jour TEXT NOT NULL, objet TEXT NOT NULL, contenu TEXT NOT NULL, etat TEXT NOT NULL, cree TEXT NOT NULL, UNIQUE (espace, jour)) STRICT;
 CREATE TABLE essai (cle TEXT NOT NULL, quand INTEGER NOT NULL) STRICT;
 CREATE INDEX essai_cle ON essai(cle, quand);
-`, `
+`,
+  `
 ALTER TABLE synthese ADD COLUMN filiale TEXT;
-`, `
+`,
+  `
 ALTER TABLE societe ADD COLUMN comptes TEXT;
 UPDATE societe SET comptes = histoire;
-`, `
+`,
+  `
 ALTER TABLE suivi ADD COLUMN qui INTEGER REFERENCES utilisateur ON DELETE SET NULL;
 ALTER TABLE suivi ADD COLUMN suite TEXT;
 ALTER TABLE suivi ADD COLUMN echeance TEXT;
@@ -101,7 +105,8 @@ CREATE TABLE pile (
   id INTEGER PRIMARY KEY, espace INTEGER NOT NULL REFERENCES espace ON DELETE CASCADE, siren TEXT NOT NULL, nom TEXT, consigne TEXT NOT NULL,
   etat TEXT NOT NULL DEFAULT 'attente', cree TEXT NOT NULL, fait TEXT, UNIQUE (espace, siren)
 ) STRICT;
-`, `
+`,
+  `
 ALTER TABLE societe ADD COLUMN effectif_annee TEXT;
 ALTER TABLE societe ADD COLUMN conventions TEXT;
 ALTER TABLE societe ADD COLUMN declare_index INTEGER NOT NULL DEFAULT 0;
@@ -129,7 +134,8 @@ ALTER TABLE synthese ADD COLUMN dettes REAL;
 ALTER TABLE synthese ADD COLUMN nette REAL;
 ALTER TABLE synthese ADD COLUMN avance REAL;
 ALTER TABLE synthese ADD COLUMN export REAL;
-`, `
+`,
+  `
 CREATE TABLE gestion (siren TEXT PRIMARY KEY, numero TEXT NOT NULL, nom TEXT NOT NULL, depuis TEXT) STRICT;
 ALTER TABLE synthese ADD COLUMN entrees TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE synthese ADD COLUMN inv_preuve TEXT;
@@ -139,7 +145,8 @@ ALTER TABLE synthese ADD COLUMN prix_le TEXT;
 ALTER TABLE synthese ADD COLUMN facture REAL;
 ALTER TABLE synthese ADD COLUMN facture_hausse REAL;
 ALTER TABLE organe DROP COLUMN investisseur;
-`, `
+`,
+  `
 CREATE TABLE acte (
   id INTEGER PRIMARY KEY, espace INTEGER NOT NULL REFERENCES espace ON DELETE CASCADE, siren TEXT NOT NULL REFERENCES societe ON DELETE CASCADE, empreinte TEXT NOT NULL,
   taille INTEGER NOT NULL, pages INTEGER, protege INTEGER NOT NULL DEFAULT 0, depot TEXT, etat TEXT NOT NULL CHECK (etat IN ('a_lire','lecture','a_relire','valide')), lance TEXT, erreur TEXT,
@@ -148,17 +155,20 @@ CREATE TABLE acte (
 CREATE TABLE acte_pdf (acte INTEGER PRIMARY KEY REFERENCES acte ON DELETE CASCADE, corps BLOB NOT NULL, depuis TEXT NOT NULL) STRICT;
 ALTER TABLE espace ADD COLUMN lectures INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE espace ADD COLUMN lectures_mois TEXT;
-`, `
+`,
+  `
 -- La durée du dernier exercice, et de celui d'avant, quand ce n'est pas douze mois
 ALTER TABLE synthese ADD COLUMN mois INTEGER;
 ALTER TABLE synthese ADD COLUMN mois_avant INTEGER;
-`, `
+`,
+  `
 -- Le groupe entier, quand une seule année de ses comptes est publique : à côté des comptes de la société seule, jamais à leur place
 ALTER TABLE synthese ADD COLUMN groupe_le TEXT;
 ALTER TABLE synthese ADD COLUMN groupe_ca REAL;
 ALTER TABLE synthese ADD COLUMN groupe_ebit REAL;
 ALTER TABLE synthese ADD COLUMN groupe_rn REAL;
-`, `
+`,
+  `
 -- Les sociétés qui président celles qu'on suit, sans être suivies elles-mêmes. On n'en garde que le capital.
 CREATE TABLE tete (siren TEXT PRIMARY KEY, nom TEXT NOT NULL, histoire TEXT) STRICT;
 CREATE TABLE annonce_tete (id TEXT PRIMARY KEY, siren TEXT NOT NULL REFERENCES tete ON DELETE CASCADE, date TEXT NOT NULL, famille TEXT NOT NULL, type TEXT NOT NULL, precedente TEXT, faits TEXT NOT NULL, lu TEXT NOT NULL) STRICT;
@@ -166,7 +176,8 @@ CREATE INDEX annonce_tete_siren ON annonce_tete(siren);
 CREATE TABLE evenement_tete (id TEXT PRIMARY KEY, siren TEXT NOT NULL REFERENCES tete ON DELETE CASCADE, date TEXT NOT NULL, nature TEXT NOT NULL, poids INTEGER NOT NULL, detail TEXT NOT NULL, annonce TEXT, lu TEXT NOT NULL) STRICT;
 CREATE INDEX evenement_tete_siren ON evenement_tete(siren, date);
 CREATE INDEX organe_tete ON organe(siren_organe);
-`];
+`,
+];
 
 export class PlacePrise extends Error {}
 export class Base {
@@ -176,72 +187,142 @@ export class Base {
     this.db = new DatabaseSync(chemin, { timeout: 8000, enableForeignKeyConstraints: true });
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;");
     this.requetes = new Map();
-    this.version = 0;                                      // change quand ce programme modifie les données publiques
+    this.version = 0; // change quand ce programme modifie les données publiques
     let v = this.db.prepare("PRAGMA user_version").get().user_version;
-    try { for (; v < VERSIONS.length; v++) this.transaction(() => { this.db.exec(VERSIONS[v]); this.db.exec(`PRAGMA user_version = ${v + 1}`); }); }
-    catch (e) { this.db.close(); throw e; }                // la base reste telle qu'elle était, et le fichier est rendu
+    try {
+      for (; v < VERSIONS.length; v++)
+        this.transaction(() => {
+          this.db.exec(VERSIONS[v]);
+          this.db.exec(`PRAGMA user_version = ${v + 1}`);
+        });
+    } catch (e) {
+      this.db.close();
+      throw e;
+    } // la base reste telle qu'elle était, et le fichier est rendu
   }
   q(sql) {
     let r = this.requetes.get(sql);
-    if (!r) { r = this.db.prepare(sql); this.requetes.set(sql, r); }
+    if (!r) {
+      r = this.db.prepare(sql);
+      this.requetes.set(sql, r);
+    }
     return r;
   }
-  un(sql, ...p) { return this.q(sql).get(...p); }
-  tous(sql, ...p) { return this.q(sql).all(...p); }
-  faire(sql, ...p) { return this.q(sql).run(...p); }
-  valeur(sql, ...p) { const l = this.q(sql).get(...p); return l ? Object.values(l)[0] : undefined; }
+  un(sql, ...p) {
+    return this.q(sql).get(...p);
+  }
+  tous(sql, ...p) {
+    return this.q(sql).all(...p);
+  }
+  faire(sql, ...p) {
+    return this.q(sql).run(...p);
+  }
+  valeur(sql, ...p) {
+    const l = this.q(sql).get(...p);
+    return l ? Object.values(l)[0] : undefined;
+  }
   transaction(f) {
     if (this.dedans) return f();
-    this.db.exec("BEGIN IMMEDIATE"); this.dedans = true;
-    try { const r = f(); this.db.exec("COMMIT"); return r; }
-    catch (e) { this.db.exec("ROLLBACK"); throw e; }
-    finally { this.dedans = false; }
+    this.db.exec("BEGIN IMMEDIATE");
+    this.dedans = true;
+    try {
+      const r = f();
+      this.db.exec("COMMIT");
+      return r;
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    } finally {
+      this.dedans = false;
+    }
   }
-  etat(cle) { return this.valeur("SELECT valeur FROM etat WHERE cle = ?", cle); }
-  noter(cle, valeur) { this.faire("INSERT INTO etat VALUES (?, ?) ON CONFLICT DO UPDATE SET valeur = excluded.valeur", cle, String(valeur)); }
-  source(cle) { const x = this.un("SELECT * FROM source WHERE cle = ?", cle); return x ? { ...x, detail: JSON.parse(x.detail) } : null; }
+  etat(cle) {
+    return this.valeur("SELECT valeur FROM etat WHERE cle = ?", cle);
+  }
+  noter(cle, valeur) {
+    this.faire("INSERT INTO etat VALUES (?, ?) ON CONFLICT DO UPDATE SET valeur = excluded.valeur", cle, String(valeur));
+  }
+  source(cle) {
+    const x = this.un("SELECT * FROM source WHERE cle = ?", cle);
+    return x ? { ...x, detail: JSON.parse(x.detail) } : null;
+  }
   // Le carnet des sources : ce que chacune a publié, quand on l'a lue en entier pour la dernière fois, et ce qui a raté depuis.
   noterSource(cle, { publie, societes, detail, erreur = null }) {
     const t = instant();
     this.faire("INSERT INTO source (cle, essai) VALUES (?, ?) ON CONFLICT DO UPDATE SET essai = excluded.essai", cle, t);
     this.faire("UPDATE source SET erreur = ?, lu = CASE WHEN ? IS NULL THEN ? ELSE lu END WHERE cle = ?", erreur, erreur, t, cle);
-    for (const [colonne, v] of [["publie", publie], ["societes", societes], ["detail", detail && JSON.stringify(detail)]]) if (v != null) this.faire(`UPDATE source SET ${colonne} = ? WHERE cle = ?`, v, cle);
+    for (const [colonne, v] of [
+      ["publie", publie],
+      ["societes", societes],
+      ["detail", detail && JSON.stringify(detail)],
+    ])
+      if (v != null) this.faire(`UPDATE source SET ${colonne} = ? WHERE cle = ?`, v, cle);
   }
   // Un seul lecteur de nuit à la fois. Le verrou dit quel programme lit : s'il n'existe plus, ou se tait depuis 40 minutes, la place est libre.
   enLecture() {
     const [quand, programme] = (this.etat("verrou") || "").split(" ");
     if (!quand || !(Date.now() - Date.parse(quand) < 40 * 60e3)) return false;
-    if (programme) try { process.kill(+programme, 0); } catch (e) { return e.code === "EPERM"; }
+    if (programme)
+      try {
+        process.kill(+programme, 0);
+      } catch (e) {
+        return e.code === "EPERM";
+      }
     return true;
   }
   // Un lecteur endormi plus de 40 minutes a pu perdre sa place : à son réveil il s'arrête, et ne touche pas au verrou de l'autre.
-  tenir() { if (!this.faire("UPDATE etat SET valeur = ? WHERE cle = 'verrou' AND valeur LIKE ?", `${instant()} ${this.marque}`, `% ${this.marque}`).changes) throw new PlacePrise("une autre lecture a pris la place"); }
+  tenir() {
+    if (
+      !this.faire("UPDATE etat SET valeur = ? WHERE cle = 'verrou' AND valeur LIKE ?", `${instant()} ${this.marque}`, `% ${this.marque}`)
+        .changes
+    )
+      throw new PlacePrise("une autre lecture a pris la place");
+  }
   verrouiller() {
     return this.transaction(() => {
       if (this.enLecture()) return false;
-      this.marque = `${process.pid} ${randomUUID()}`; this.noter("verrou", `${instant()} ${this.marque}`);
-      this.faire("UPDATE nuit SET etat = 'interrompue' WHERE etat = 'en cours'");   // celle qui n'a pas pu finir
+      this.marque = `${process.pid} ${randomUUID()}`;
+      this.noter("verrou", `${instant()} ${this.marque}`);
+      this.faire("UPDATE nuit SET etat = 'interrompue' WHERE etat = 'en cours'"); // celle qui n'a pas pu finir
       return true;
     });
   }
-  liberer() { this.faire("DELETE FROM etat WHERE cle = 'verrou' AND valeur LIKE ?", `% ${this.marque}`); }
+  liberer() {
+    this.faire("DELETE FROM etat WHERE cle = 'verrou' AND valeur LIKE ?", `% ${this.marque}`);
+  }
   // La copie s'écrit à côté et ne prend le nom du jour qu'une fois entière : arrêtée au milieu, elle ne remplace rien.
   async sauvegarder(garder = 7) {
-    const dossier = path.join(path.dirname(this.chemin), "sauvegardes"), fichier = path.join(dossier, `veilleur-${instant().slice(0, 10)}.sqlite`), enCours = path.join(dossier, "en-cours.sqlite");
+    const dossier = path.join(path.dirname(this.chemin), "sauvegardes"),
+      fichier = path.join(dossier, `veilleur-${instant().slice(0, 10)}.sqlite`),
+      enCours = path.join(dossier, "en-cours.sqlite");
     // les fichiers d'à côté aussi : SQLite appliquerait à la nouvelle copie ce qu'une ancienne a laissé
-    const effacer = (f, ...suites) => { for (const x of suites) fs.rmSync(f + x, { force: true }); }, RESTES = ["-journal", "-wal", "-shm"];
+    const effacer = (f, ...suites) => {
+        for (const x of suites) fs.rmSync(f + x, { force: true });
+      },
+      RESTES = ["-journal", "-wal", "-shm"];
     fs.mkdirSync(dossier, { recursive: true });
     effacer(enCours, "", ...RESTES);
     await backup(this.db, enCours);
     // un acte déposé n'est là que le temps d'être relu : la copie part sans son PDF
     const copie = new DatabaseSync(enCours);
-    try { if (copie.prepare("SELECT 1 FROM acte_pdf LIMIT 1").get()) copie.exec("DELETE FROM acte_pdf; VACUUM"); } finally { copie.close(); }
+    try {
+      if (copie.prepare("SELECT 1 FROM acte_pdf LIMIT 1").get()) copie.exec("DELETE FROM acte_pdf; VACUUM");
+    } finally {
+      copie.close();
+    }
     effacer(fichier, ...RESTES);
     fs.renameSync(enCours, fichier);
-    const vieux = fs.readdirSync(dossier).filter(f => /^veilleur-\d{4}-\d\d-\d\d\.sqlite$/.test(f)).sort().slice(0, -garder);
+    const vieux = fs
+      .readdirSync(dossier)
+      .filter((f) => /^veilleur-\d{4}-\d\d-\d\d\.sqlite$/.test(f))
+      .sort()
+      .slice(0, -garder);
     for (const f of vieux) fs.unlinkSync(path.join(dossier, f));
     return fichier;
   }
-  fermer() { this.requetes.clear(); this.db.close(); }
+  fermer() {
+    this.requetes.clear();
+    this.db.close();
+  }
 }
 export const ouvrir = (chemin = path.join(DONNEES, "veilleur.sqlite")) => new Base(chemin);
