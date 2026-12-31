@@ -52,6 +52,7 @@ async function lireAutres(b, { etape, noterErreurs, dire, longue, jourMeme }) {
         if (e?.length) ratees++;
         noterErreurs(e);
       } catch (e) {
+        if (e instanceof PlacePrise) throw e;
         ratees++;
         b.noterSource(cle, { erreur: e.message });
         throw e;
@@ -65,9 +66,9 @@ async function lireAutres(b, { etape, noterErreurs, dire, longue, jourMeme }) {
   if (due("gerants", GERANTS_TOUS_LES)) await source("gerants", "Sociétés de gestion agréées", () => lireGerants(b));
   await source("marches", "Marchés publics", async () => {
     const change = tout || (await SOURCES.commande.dateDuFichier()) !== b.source("marches")?.detail.version;
-    return [...(change ? await lireMarches(b) : []), ...(await lireAcheteurs(b, { battre }))];
+    return [...(change ? await lireMarches(b, null, battre) : []), ...(await lireAcheteurs(b, { battre }))];
   });
-  if (due("effectifs", EFFECTIFS_TOUS_LES)) await source("effectifs", "Effectifs déclarés", () => lireEffectifs(b));
+  if (due("effectifs", EFFECTIFS_TOUS_LES)) await source("effectifs", "Effectifs déclarés", () => lireEffectifs(b, null, battre));
   await source("bilans", "Bilans ligne par ligne", async () => {
     // lancée à la main, la lecture doit finir vite : le gros du fichier attend la nuit
     const r = await lireBilans(b, { minutes: longue ? MINUTES_BILANS : Math.min(2, MINUTES_BILANS), recompter: longue, dire, battre });
@@ -130,6 +131,7 @@ export async function lireNuit(b, { declencheur = "manuel", dire = () => {}, cou
       dire(`${nom} : fait en ${duree(Date.now() - t)}`);
       return r;
     } catch (e) {
+      if (e instanceof PlacePrise) throw e; // la place est à un autre lecteur : celui-ci s'arrête là, sans rien écrire de plus
       erreurs.push(`${nom} : ${e.message}`);
       dire(`${nom} : ÉCHEC, ${e.message}`);
       return null;
@@ -151,7 +153,7 @@ export async function lireNuit(b, { declencheur = "manuel", dire = () => {}, cou
     bilan.premiere = vide;
     const univers = b.etat("univers");
     if (vide || !univers || ajouterJours(univers, UNIVERS_TOUS_LES) <= jourMeme) {
-      const r = await etape("Registre, toutes les sociétés rentables", () => lireUnivers(b));
+      const r = await etape("Registre, toutes les sociétés rentables", () => lireUnivers(b, () => b.tenir()));
       if (r) {
         bilan.nouvelles += r.nouvelles.length;
         noterErreurs(r.erreurs);
@@ -191,7 +193,9 @@ export async function lireNuit(b, { declencheur = "manuel", dire = () => {}, cou
     bilan.societes = touchees.size;
 
     if (candidats.size) {
-      const r = await etape(`Sociétés inconnues dont le capital bouge (${candidats.size})`, () => decouvrir(b, [...candidats]));
+      const r = await etape(`Sociétés inconnues dont le capital bouge (${candidats.size})`, () =>
+        decouvrir(b, [...candidats], () => b.tenir()),
+      );
       if (r) {
         bilan.nouvelles += r.ajoutees.length;
         noterErreurs(r.erreurs);
@@ -204,13 +208,14 @@ export async function lireNuit(b, { declencheur = "manuel", dire = () => {}, cou
       const sansComptes = b.tous("SELECT siren FROM societe WHERE comptes IS NULL").map((x) => x.siren);
       const aLire = version && version !== b.etat("comptes") ? toutes() : sansComptes;
       if (aLire.length) {
-        const e = await lireComptes(b, aLire);
+        const e = await lireComptes(b, aLire, () => b.tenir());
         noterErreurs(e);
         if (!e.length && version) b.noter("comptes", version);
       }
     });
     const sansPasse = b.tous("SELECT siren FROM societe WHERE histoire IS NULL").map((x) => x.siren);
-    if (sansPasse.length) noterErreurs(await etape(`Passé de ${sansPasse.length} sociétés`, () => lireHistoire(b, sansPasse)));
+    if (sansPasse.length)
+      noterErreurs(await etape(`Passé de ${sansPasse.length} sociétés`, () => lireHistoire(b, sansPasse, () => b.tenir())));
 
     // Ce qui reste des listes collées par les équipes : sources muettes, ordinateur éteint en route.
     retenter(b);
@@ -254,7 +259,7 @@ export async function lireNuit(b, { declencheur = "manuel", dire = () => {}, cou
     // celles qui président les sociétés suivies : leur capital bouge parfois à la place du leur
     accorderTetes(b);
     const sansTete = b.valeur("SELECT count(*) FROM tete WHERE histoire IS NULL");
-    if (sansTete) noterErreurs(await etape(`Passé de ${sansTete} sociétés présidentes`, () => lireTetes(b)));
+    if (sansTete) noterErreurs(await etape(`Passé de ${sansTete} sociétés présidentes`, () => lireTetes(b, null, () => b.tenir())));
 
     await etape("Calculs", async () => {
       let i = 0;

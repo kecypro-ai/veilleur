@@ -193,7 +193,7 @@ export function lireLiasse(brutes, forme, unites = {}) {
     les = (ks) => ks.map((k) => lignes[k] || 0);
   // ce qui reste, une fois retiré ce que la société compte déjà comme perdu : la case nette (« CD-CE »), qui manque quand tout est perdu. Les comptes d'un groupe sont déjà nets
   const reste = (ks) =>
-    sur(ks)
+    sur(ks) || (F.pertes && sur(ks.map((k) => F.pertes[k])))
       ? null
       : ks.reduce((n, k) => {
           const p = F.pertes?.[k],
@@ -271,7 +271,7 @@ export function lireLiasse(brutes, forme, unites = {}) {
     prets: si(solide && F.prets, F.prets && reste(F.prets)),
     creances: si(
       solide && juste.circulant && F.creances,
-      F.creances && (v(F.creances[2]) ?? (v(F.creances[0]) || 0) - (v(F.creances[1]) || 0)),
+      F.creances && (sur(F.creances) ? null : (v(F.creances[2]) ?? Math.max(0, (v(F.creances[0]) || 0) - Math.abs(v(F.creances[1]) || 0)))),
     ),
     avance: si(solide && juste.dettes, lignes[F.avance] || 0),
     propres: si(solide && juste.passif !== false, F.propres && v(F.propres)),
@@ -382,7 +382,7 @@ export const unitesDe = (serie) =>
   new Map(serie.map((e) => [e.cloture, e.detail?.forme === "C" ? e.detail.unites : e.seule]).filter(([, u]) => u));
 
 /* ---------- Tout le bilan, pour qui veut le reprendre dans son tableur ---------- */
-const net = (nom, brut, amort) => ({ nom, code: brut, valeur: (l) => (l[brut] == null ? null : l[brut] - (l[amort] || 0)) }),
+const net = (nom, brut, amort) => ({ nom, code: brut, valeur: (l) => (l[brut] == null ? null : l[brut] - Math.abs(l[amort] || 0)) }),
   simple = (nom, code, gras) => ({ nom, code, gras, valeur: (l) => l[code] ?? null });
 export const POSTES = [
   [
@@ -492,11 +492,15 @@ export const POSTES = [
   ["Annexes", [simple("Crédit-bail mobilier", "HP"), simple("Crédit-bail immobilier", "HQ"), simple("Effectif moyen", "YP")]],
 ];
 // Une ligne par poste, une colonne par exercice. Seulement les comptes complets de la société : les seuls où chaque poste est donné.
-export function tableauDetaille(liasses, unites = new Map()) {
+export function tableauDetaille(liasses, unites = new Map(), capitaux = []) {
   const L = liasses
     .filter((l) => l.bilan === "C")
     .sort((a, b) => (a.cloture < b.cloture ? -1 : 1))
-    .map((l) => ({ ...l, u: unites.get(l.cloture) || {} }));
+    // une année d'avant les comptes de groupe n'est pas dans la série : son unité se juge ici, avec le capital annoncé
+    .map((l) => {
+      const x = jugerUnite(l, capitaux);
+      return { ...l, u: unites.get(l.cloture) || { bilan: x.ub, resultat: x.ur } };
+    });
   // un montant coupé par le fichier public disparaît ici, plutôt que d'être faux
   for (const l of L) l.euros = enEuros(Object.fromEntries(Object.entries(l.lignes).filter(([, v]) => Math.abs(v) < PLAFOND)), l.u);
   const parties = POSTES.map(([titre, postes]) => [

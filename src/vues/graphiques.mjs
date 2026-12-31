@@ -80,10 +80,10 @@ export function comptes(serie, cle, nom, enPourcentCa = false) {
   const L = 330,
     H = 158,
     haut = 22,
-    bas = H - 24,
     vals = S.map((e) => e[cle] ?? 0),
     max = Math.max(...vals, 0),
     min = Math.min(...vals, 0),
+    bas = H - (min < 0 ? 38 : 24), // sous une barre négative, son montant puis l'année
     base = haut + (bas - haut) * (max / (max - min || 1)),
     Y = (v) => haut + (bas - haut) * ((max - v) / (max - min || 1));
   const pas = L / S.length,

@@ -1,12 +1,13 @@
 // Fait entrer les données publiques dans la base et recalcule ce qui a changé.
 import { DEBUT_HISTOIRE, MINUTES_BILANS, SEUIL_AUTRES, SEUIL_LOGICIEL } from "./config.mjs";
-import { BAISSE_MAX, BAISSE_MIN, deriver, synthetiser } from "./calculs.mjs";
+import { ANNEES_ANCIEN, BAISSE_MAX, BAISSE_MIN, deriver, synthetiser } from "./calculs.mjs";
+import { PlacePrise } from "./base.mjs";
 import { lireAnnonces } from "./lecture.mjs";
-import { citeUnePersonne, PERSONNE, PORTE_UNE_PERSONNE, sembleUnePersonne } from "./noms.mjs";
+import { citeUnePersonne, PERSONNE, PORTE_UNE_PERSONNE, sansNumeroTue } from "./noms.mjs";
 import { CONTROLES, emballer, jugerUnite, lireLiasse } from "./liasse.mjs";
 import { sourcesComptes } from "./serie.mjs";
 import { METIERS, PAR_CLE, metier } from "./metiers.mjs";
-import { casseVille, enParallele, instant, jourLocal, lots, rendreSigles } from "./outils.mjs";
+import { casseVille, ecartAnnees, enParallele, instant, jourLocal, lots, rendreSigles } from "./outils.mjs";
 import * as amf from "./sources/amf.mjs";
 import * as bilans from "./sources/bilans.mjs";
 import * as bodacc from "./sources/bodacc.mjs";
@@ -116,6 +117,8 @@ export function remplacerAnnonces(b, brutes, sirens) {
     vues = new Set(),
     rendues = new Set(brutes.map((x) => x.id));
   b.transaction(() => {
+    // ce qu'on avait se compte avant d'ajouter les nouvelles : sinon elles cacheraient un oubli
+    const connues = new Map(sirens.map((s) => [s, b.tous("SELECT id FROM annonce WHERE siren = ?", s).map((a) => a.id)]));
     for (const x of brutes.flatMap(lireAnnonces)) {
       if (!ici.has(x.siren)) continue;
       vues.add(x.id);
@@ -132,9 +135,9 @@ export function remplacerAnnonces(b, brutes, sirens) {
       );
     }
     for (const s of sirens) {
-      const l = b.tous("SELECT id FROM annonce WHERE siren = ?", s).map((a) => a.id),
+      const l = connues.get(s),
         absentes = new Set(l.filter((id) => !rendues.has(id.replace(/~.*/, "")))),
-        oublie = !l.length || absentes.size > l.length / 2;
+        oublie = absentes.size > l.length / 2 || !b.un("SELECT 1 FROM annonce WHERE siren = ?", s);
       for (const id of l) if (!vues.has(id) && !(oublie && absentes.has(id))) b.faire("DELETE FROM annonce WHERE id = ?", id);
       if (!oublie) b.faire("UPDATE societe SET histoire = ? WHERE siren = ?", jourLocal(), s);
     }
@@ -172,6 +175,13 @@ export function recalculer(b, siren, aujourdhui = jourLocal()) {
     francaise,
     aujourdhui,
   });
+  // « Un investisseur est là depuis… » : la même date dans l'annonce d'une baisse et en haut de la fiche, une fois les bilans lus
+  for (const { detail: d } of evenements)
+    if (d.investisseur && x.inv_depuis > d.investisseur) {
+      if (d.apres != null && ecartAnnees(x.inv_depuis, evenements.find((e) => e.detail === d).date) >= ANNEES_ANCIEN)
+        d.investisseur = x.inv_depuis;
+      else delete d.investisseur;
+    }
   b.version++;
   return b.transaction(() => {
     const t = instant(),
@@ -239,7 +249,8 @@ export function enregistrerAnnoncesTetes(b, brutes) {
     touchees = new Set();
   b.transaction(() => {
     for (const x of brutes.flatMap(lireAnnonces)) {
-      const { capital, variable } = x.faits; // rien d'autre n'est gardé
+      const { capital, variable } = x.faits, // rien d'autre n'est gardé, sauf que l'annonce parle elle-même du capital : un vrai aller et retour n'est pas une faute de frappe
+        objet = x.faits.objet?.includes("capital") ? ["capital"] : undefined;
       if (!b.un("SELECT 1 FROM tete WHERE siren = ?", x.siren) || !(capital || x.type === "annulation" || x.type === "rectificatif"))
         continue;
       const r = b.faire(
@@ -250,7 +261,7 @@ export function enregistrerAnnoncesTetes(b, brutes) {
         x.famille,
         x.type,
         x.precedente,
-        JSON.stringify({ capital, variable }),
+        JSON.stringify({ capital, variable, objet }),
         t,
       );
       if (r.changes) touchees.add(x.siren);
@@ -282,7 +293,7 @@ function recalculerTete(b, siren) {
   b.version++;
 }
 // Leur passé, une seule fois. `filles` : seulement celles qui président ces sociétés-là.
-export async function lireTetes(b, filles) {
+export async function lireTetes(b, filles, battre = () => {}) {
   accorderTetes(b);
   const erreurs = [],
     qui = b
@@ -293,6 +304,7 @@ export async function lireTetes(b, filles) {
           !filles || b.tous(`SELECT siren FROM organe WHERE siren_organe = ? AND ${PRESIDENTES}`, s).some((x) => filles.includes(x.siren)),
       );
   await enParallele(lots(qui, 20), 4, async (lot) => {
+    battre();
     try {
       enregistrerAnnoncesTetes(b, await SOURCES.bodacc.histoire(lot, DEBUT_HISTOIRE));
       b.transaction(() => {
@@ -493,13 +505,14 @@ export async function lireGerants(b) {
     detail: { gerants: lignes.length },
   });
 }
-export async function lireMarches(b, sirens) {
+export async function lireMarches(b, sirens, battre = () => {}) {
   const tout = !sirens,
     erreurs = [],
     avant = b.valeur("SELECT count(*) FROM marche"),
     recus = [];
   const publie = tout ? await SOURCES.commande.dateDuFichier() : null;
   await enParallele(lots(sirens || tousLesSirens(b), 30), 4, async (lot) => {
+    battre();
     try {
       recus.push([lot, await SOURCES.commande.marches(lot)]);
     } catch (e) {
@@ -555,8 +568,8 @@ export async function lireAcheteurs(b, { sirens, battre = () => {} } = {}) {
     erreurs = [];
   await enParallele(l, 5, async (s) => {
     if (erreurs.length > 20) return;
+    battre();
     try {
-      battre();
       b.faire("INSERT INTO acheteur VALUES (?, ?) ON CONFLICT DO UPDATE SET nom = excluded.nom", s, await SOURCES.registre.nomPublic(s));
     } catch (e) {
       erreurs.push(e.message);
@@ -564,7 +577,7 @@ export async function lireAcheteurs(b, { sirens, battre = () => {} } = {}) {
   });
   return [...new Set(erreurs)];
 }
-export async function lireEffectifs(b, sirens) {
+export async function lireEffectifs(b, sirens, battre = () => {}) {
   const tout = !sirens,
     qui = b
       .tous("SELECT siren FROM societe WHERE declare_index = 1 ORDER BY siren")
@@ -572,6 +585,7 @@ export async function lireEffectifs(b, sirens) {
       .filter((s) => tout || sirens.includes(s)),
     erreurs = [];
   await enParallele(qui, 3, async (s) => {
+    battre();
     try {
       const e = await SOURCES.travail.effectifDeclare(s);
       if (e) b.faire("INSERT OR REPLACE INTO effectif_declare VALUES (?,?,?,?)", s, e.annee, e.min, e.max);
@@ -589,23 +603,27 @@ export async function completer(b, sirens, { dire = () => {}, battre = () => {} 
   const erreurs = [];
   if (!sirens.length) return erreurs;
   const essayer = async (f) => {
+    battre();
     try {
-      battre();
       erreurs.push(...((await f()) || []));
     } catch (e) {
+      if (e instanceof PlacePrise) throw e;
       erreurs.push(e.message);
     }
   };
-  await Promise.all([
+  // toutes finissent avant qu'on s'arrête : aucune ne doit écrire après coup
+  const finies = await Promise.allSettled([
     essayer(() => lireGroupes(b, sirens)),
-    essayer(async () => [...(await lireMarches(b, sirens)), ...(await lireAcheteurs(b, { sirens, battre }))]),
-    essayer(() => lireEffectifs(b, sirens)),
+    essayer(async () => [...(await lireMarches(b, sirens, battre)), ...(await lireAcheteurs(b, { sirens, battre }))]),
+    essayer(() => lireEffectifs(b, sirens, battre)),
     essayer(async () => {
       const r = await lireBilans(b, { sirens, dire, battre });
       return r.restants ? [...r.erreurs, "bilans à finir"] : r.erreurs;
     }),
-    essayer(() => lireTetes(b, sirens)),
+    essayer(() => lireTetes(b, sirens, battre)),
   ]);
+  const arret = finies.find((x) => x.status === "rejected");
+  if (arret) throw arret.reason;
   b.transaction(() => {
     for (const s of sirens) {
       if (!erreurs.length) b.faire("UPDATE societe SET complete = ? WHERE siren = ?", jourLocal(), s);
@@ -616,13 +634,13 @@ export async function completer(b, sirens, { dire = () => {}, battre = () => {} 
 }
 
 // Repart des annonces d'origine, quand la façon de les lire s'améliore. Interrompue, la prochaine nuit la termine.
-export async function relireTout(b, dire = () => {}) {
+export async function relireTout(b, dire = () => {}, battre = () => {}) {
   b.transaction(() => {
     b.faire("UPDATE societe SET histoire = NULL");
     b.faire("DELETE FROM tete");
     // le filtre des noms s'améliore : ce qui était déjà rangé y repasse aussi. Un numéro suffit à suivre une société qui porte le nom de quelqu'un
     for (const o of b.tous("SELECT rowid, nom, siren_organe FROM organe"))
-      if (PORTE_UNE_PERSONNE(o.nom) || (!o.siren_organe && sembleUnePersonne(o.nom))) {
+      if (PORTE_UNE_PERSONNE(o.nom) || (!o.siren_organe && sansNumeroTue(o.nom))) {
         if (o.siren_organe)
           b.faire("UPDATE OR REPLACE organe SET nom = ?, cle = ? WHERE rowid = ?", `Société ${o.siren_organe}`, o.siren_organe, o.rowid);
         else b.faire("DELETE FROM organe WHERE rowid = ?", o.rowid);
@@ -645,12 +663,14 @@ export async function relireTout(b, dire = () => {}) {
   const sirens = b.tous("SELECT siren FROM societe ORDER BY siren").map((x) => x.siren);
   let palier = 0;
   const erreurs = await lireHistoire(b, sirens, (n, total) => {
+    battre();
     if (n / total >= palier) {
       dire(`${n} sociétés relues sur ${total}`);
       palier += 0.25;
     }
   });
-  erreurs.push(...(await lireTetes(b)));
+  erreurs.push(...(await lireTetes(b, null, battre)));
+  battre();
   for (const s of sirens) recalculer(b, s);
   return { societes: sirens.length, erreurs };
 }
@@ -680,11 +700,12 @@ export async function lireUnivers(b, suivi = () => {}) {
   return { vues, nouvelles, erreurs };
 }
 // Parmi des sociétés inconnues dont le capital vient de bouger : lesquelles sont rentables et dans nos métiers ?
-export async function decouvrir(b, candidats) {
+export async function decouvrir(b, candidats, battre = () => {}) {
   const erreurs = [],
     rentables = [],
     ajoutees = [];
   await enParallele(lots(candidats, 120), 4, async (lot) => {
+    battre();
     try {
       const der = new Map();
       for (const e of await SOURCES.ratios.comptes(lot, "2023-01-01"))
@@ -696,6 +717,7 @@ export async function decouvrir(b, candidats) {
     }
   });
   await enParallele(rentables, 5, async ([s, gain]) => {
+    battre();
     try {
       const x = await SOURCES.registre.fiche(s);
       if (!x || !registre.suivable(x)) return;

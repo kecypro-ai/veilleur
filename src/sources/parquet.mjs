@@ -45,8 +45,9 @@ class Thrift {
     return n % 2 ? -(n + 1) / 2 : n / 2;
   }
   octets() {
-    const n = this.entier(),
-      s = this.b.subarray(this.p, this.p + n);
+    const n = this.entier();
+    borner(this.p + n <= this.b.length);
+    const s = this.b.subarray(this.p, this.p + n);
     this.p += n;
     return s;
   }
@@ -78,6 +79,7 @@ class Thrift {
   objet() {
     const r = {};
     for (let id = 0; ;) {
+      borner(this.p < this.b.length);
       const o = this.b[this.p++];
       if (!o) return r;
       id = o >> 4 ? id + (o >> 4) : this.signe();
@@ -145,11 +147,13 @@ export function snappy(e) {
 function suites(b, p, fin, bits, n) {
   const r = new Uint32Array(n),
     octets = (bits + 7) >> 3;
-  for (let i = 0; i < n && p < fin;) {
+  let i = 0;
+  borner(fin <= b.length);
+  while (i < n && p < fin) {
     let h = 0,
       m = 1;
     for (;;) {
-      borner(p < b.length);
+      borner(p < fin);
       const x = b[p++];
       h += (x & 127) * m;
       if (x < 128) break;
@@ -158,21 +162,24 @@ function suites(b, p, fin, bits, n) {
     if (h & 1) {
       let a = 0,
         q = 0;
-      for (let j = (h >> 1) * 8; j; j--) {
+      for (let j = (h >> 1) * 8; j && i < n; j--) {
         while (q < bits) {
+          borner(p < fin);
           a += b[p++] * 2 ** q;
           q += 8;
         }
-        if (i < n) r[i++] = a % 2 ** bits;
+        r[i++] = a % 2 ** bits;
         a = Math.floor(a / 2 ** bits);
         q -= bits;
       }
     } else {
       let v = 0;
+      borner(p + octets <= fin);
       for (let j = 0; j < octets; j++) v += b[p++] * 2 ** (8 * j);
       for (let j = h >> 1; j && i < n; j--) r[i++] = v;
     }
   }
+  borner(i === n || !bits);
   return r;
 }
 const DEBALLER = { 0: (x) => x, 1: snappy };
@@ -205,7 +212,10 @@ function niveaux(d, p, max, n) {
 const DICO = new Set([2, 8]);
 const parDico = (d, p, n, dico) => {
   if (!dico) throw new ErreurSource("Parquet : dictionnaire absent");
-  return Array.from(suites(d, p + 1, d.length, d[p], n), (i) => dico[i]);
+  return Array.from(suites(d, p + 1, d.length, d[p], n), (i) => {
+    borner(i < dico.length);
+    return dico[i];
+  });
 };
 
 // Une colonne ordinaire : une valeur par ligne, ou rien.
@@ -232,7 +242,7 @@ export function colonne(b, { codec, type, def, rep }) {
   return v;
 }
 // Une colonne de tableau : plusieurs valeurs par ligne. Celles des lignes non voulues sont sautées sans être décodées.
-export function tableau(b, { codec, type, def, rep }, voulues) {
+export function tableau(b, { codec, type, def, rep, vide = def }, voulues) {
   if (!TYPES[type] || rep !== 1) throw new ErreurSource("Parquet : tableau d'une forme inattendue");
   const r = new Map();
   let ligne = -1,
@@ -262,7 +272,10 @@ export function tableau(b, { codec, type, def, rep }, voulues) {
         liste = voulues.has(ligne) ? [] : null;
         if (liste) r.set(ligne, liste);
       }
-      if (!presente(i)) continue;
+      if (!presente(i)) {
+        if (liste && D.l[i] >= vide) liste.push(null); // la clé est là, sa valeur manque : sa place est gardée
+        continue;
+      }
       if (indexees) {
         const x = indexees[k++];
         if (liste) liste.push(x);
@@ -284,17 +297,18 @@ export function tableau(b, { codec, type, def, rep }, voulues) {
 function plan(schema) {
   const r = new Map();
   let i = 0;
-  const descendre = (chemin, def, rep) => {
+  const descendre = (chemin, def, rep, vide) => {
     const e = schema[i++],
       nom = e[4].toString("latin1"),
       racine = !chemin,
       c = racine ? [] : [...chemin, nom],
       d = def + (!racine && e[3] ? 1 : 0),
-      p = rep + (!racine && e[3] === 2 ? 1 : 0);
-    if (e[5]) for (let k = 0; k < e[5]; k++) descendre(c, d, p);
-    else r.set(c.join("."), { def: d, rep: p });
+      p = rep + (!racine && e[3] === 2 ? 1 : 0),
+      v = p > rep ? d : vide; // le niveau à partir duquel la ligne a bien un élément à cet endroit
+    if (e[5]) for (let k = 0; k < e[5]; k++) descendre(c, d, p, v);
+    else r.set(c.join("."), { def: d, rep: p, ...(p ? { vide: v } : {}) });
   };
-  descendre(null, 0, 0);
+  descendre(null, 0, 0, 0);
   return r;
 }
 export function decrire(pied) {

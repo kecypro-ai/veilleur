@@ -1,7 +1,7 @@
 // Ce que chaque page montre : choisir, trier, regrouper. Tout ce qui touche un client est filtré par son espace.
 import { comptesVieux, criteresDe, examiner, naturesDe, sansCritere } from "./criteres.mjs";
 import { ajouterJours, ecartAnnees, ecartJours, jourLocal, lundiDe } from "./outils.mjs";
-import { sourcesComptes } from "./serie.mjs";
+import { serieComplete, sourcesComptes } from "./serie.mjs";
 import { dettesLues, eclairer, lireValides, listerActes, resumerActes } from "./actes.mjs";
 import { faitsDeTete, organesDe } from "./moteur.mjs";
 import { raisons } from "./raisons.mjs";
@@ -270,7 +270,7 @@ export function lundi(b, u, aujourdhui = jourLocal(), semaines = 1) {
     semaines,
     aucun: m.aucun,
     atrier: m.dans.filter((g) => g.montre.some((e) => e.date >= depuis)).map(une),
-    revenues: revenues(b, u.espace, aujourdhui),
+    revenues: revenues(b, u.espace, aujourdhui).map((g) => ({ ...g, examen: examens(b, u.espace, u.criteres, aujourdhui).get(g.s.siren) })),
     prevues,
     encours: EN_COURS.map((cle) => [cle, reste.filter((g) => g.suivi.statut === cle)]),
     conclues: reste.filter((g) => g.suivi.statut === "conclue"),
@@ -413,10 +413,19 @@ export function exemplesPublics(b, aujourdhui = jourLocal()) {
     .map(lire)
     .map((e) => ({ s: t.parSiren.get(e.siren), e }))
     .find((x) => nette(x.s) && x.s.ebe >= 1e6 && x.s.croissance > 0 && x.e.detail.variation > -0.6);
-  const avant = b.q("SELECT ebe, cloture FROM exercice WHERE siren = ? AND cloture < ? AND ebe IS NOT NULL ORDER BY cloture DESC LIMIT 1");
+  // l'année d'avant vient de la même série que la fiche : en euros, sur douze mois, et le groupe avec le groupe
+  const avant = (s) => {
+    const S = serieComplete(sourcesComptes(b, s.siren)),
+      i = S.findIndex((e) => e.cloture === s.cloture),
+      p = S[i - 1];
+    return i > 0 && p.ebe != null && !p.mois && p.consolide === S[i].consolide ? { ebe: p.ebe, cloture: p.cloture } : null;
+  };
   const grandie = t.lignes
-    .filter((s) => nette(s) && s.siren !== mouvement?.s.siren && s.ebe >= 2e6 && s.ebe <= 1e7 && s.croissance > 0.1 && s.croissance < 1)
-    .map((s) => ({ s, avant: avant.get(s.siren, s.cloture) }))
+    .filter(
+      (s) =>
+        nette(s) && !s.mois && s.siren !== mouvement?.s.siren && s.ebe >= 2e6 && s.ebe <= 1e7 && s.croissance > 0.1 && s.croissance < 1,
+    )
+    .map((s) => ({ s, avant: avant(s) }))
     .filter((x) => x.avant && x.avant.ebe > 2e5 && x.avant.ebe < 1e6 && ecartAnnees(x.avant.cloture, x.s.cloture) < 1.2)
     .sort((x, y) => (x.s.cloture < y.s.cloture ? 1 : x.s.cloture > y.s.cloture ? -1 : y.s.ebe - x.s.ebe))[0];
   t.exemples = { cle, liste: { mouvement: mouvement || null, grandie: grandie || null } };

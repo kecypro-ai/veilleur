@@ -128,14 +128,14 @@ export function ranger(b, espace, sirens, consigne) {
 // Lit le passé de ce qui attend. Appelé par un programme à part juste après le collage, puis par la nuit.
 export async function viderPile(b, { dire = () => {}, battre = () => {} } = {}) {
   let faites = 0;
-  for (
-    let x;
-    (x = b.un(
+  const suivante = () => {
+    battre(); // avant de prendre une ligne : une place perdue ne doit pas la laisser ouverte
+    return b.un(
       "UPDATE pile SET etat = 'lecture', fait = ? WHERE id = (SELECT id FROM pile WHERE etat = 'attente' ORDER BY id LIMIT 1) RETURNING *",
       instant(),
-    ));
-  ) {
-    battre();
+    );
+  };
+  for (let x; (x = suivante());) {
     let etat;
     try {
       const r = await ajouterSociete(b, x.siren);

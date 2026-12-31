@@ -6,7 +6,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync, backup } from "node:sqlite";
 import { DONNEES } from "./config.mjs";
-import { instant } from "./outils.mjs";
+import { instant, jourLocal } from "./outils.mjs";
 
 export const VERSIONS = [
   `
@@ -293,7 +293,7 @@ export class Base {
   // La copie s'écrit à côté et ne prend le nom du jour qu'une fois entière : arrêtée au milieu, elle ne remplace rien.
   async sauvegarder(garder = 7) {
     const dossier = path.join(path.dirname(this.chemin), "sauvegardes"),
-      fichier = path.join(dossier, `veilleur-${instant().slice(0, 10)}.sqlite`),
+      fichier = path.join(dossier, `veilleur-${jourLocal()}.sqlite`),
       enCours = path.join(dossier, "en-cours.sqlite");
     // les fichiers d'à côté aussi : SQLite appliquerait à la nouvelle copie ce qu'une ancienne a laissé
     const effacer = (f, ...suites) => {

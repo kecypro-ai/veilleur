@@ -122,7 +122,7 @@ export function blocBilan(f, serie, bloc) {
   ]
     .filter(Boolean)
     .join(" ");
-  const T = tableauDetaille(f.comptes.liasses, unitesDe(serie));
+  const T = tableauDetaille(f.comptes.liasses, unitesDe(serie), f.comptes.capitaux);
   return zone(
     h`${fin ? phraseBilan(fin, S.slice(0, S.indexOf(fin) + 1), f.organes.find((o) => !o.parti && o.role === "president")?.nom || [f.groupe?.directe, f.groupe?.ultime].find((x) => x && !x.raison)?.nom || null, f) : lectures(f)}
     <div class="defile" tabindex="0" role="region" aria-label="Trésorerie et dettes, exercice par exercice"><table class="tableau comptes"><thead><tr><th scope="col">Exercice</th>${S.map((e) => h`<th scope="col">${enTete(e)}</th>`)}</tr></thead>
@@ -142,7 +142,7 @@ export function blocBilan(f, serie, bloc) {
 
 // Les cases, les sommes et les contrôles, tels quels, pour le tableur.
 export function lignesBilan(f, serie) {
-  const T = tableauDetaille(f.comptes.liasses, unitesDe(serie)),
+  const T = tableauDetaille(f.comptes.liasses, unitesDe(serie), f.comptes.capitaux),
     faits = new Map(serie.filter((e) => e.detail?.forme === "C").map((e) => [e.cloture, e.detail.controles])),
     nombre = (v) => (v == null ? "" : String(v).replace(".", ","));
   return [

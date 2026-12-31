@@ -994,5 +994,6 @@ html:has(> .p-entree) { background: #10141d; }
 .acte-detient tr > :nth-child(2) { width: 7.5rem; }
 .acte-detient tr > :nth-child(3) { width: 6.5rem; padding-right: .5rem; }
 .acte-detient tr > :nth-child(4) { width: 4.5rem; padding-right: 0; }
+@media (max-width: 47.99rem) { .acte-detient { min-width: 28rem; } }     /* sinon le nom de la société n'a plus de place : le tableau glisse */
 .tableau.detient { max-width: 34rem; }
 .frise.longue .veilleuse::before, .frise.longue .veilleuse.allumee::after { width: min(.625rem, 62%); }

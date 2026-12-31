@@ -2,7 +2,7 @@
 // Ce qui entre ici vient d'un document que personne n'a contrôlé : chaque champ est relu et borné, et aucun nom de personne n'est gardé.
 import crypto from "node:crypto";
 import zlib from "node:zlib";
-import { nomDePartie, PERSONNE, sembleUnePersonne, texteSansPersonne } from "./noms.mjs";
+import { citeUnePersonne, nomDePartie, PERSONNE, sembleUnePersonne, texteSansPersonne } from "./noms.mjs";
 import {
   ajouterJours,
   auMoins,
@@ -266,7 +266,7 @@ const LIRE = {
   },
   texte: (v) => {
     const t = court(v, 60);
-    return t && !PERSONNE.test(t) && !sembleUnePersonne(t, false) ? t : null;
+    return t && !PERSONNE.test(t) && !sembleUnePersonne(t, false) && !citeUnePersonne(t) ? t : null;
   },
   ouinon: (v) => (v === true || v === "oui" ? true : v === false || v === "non" ? false : null),
 };
@@ -789,7 +789,10 @@ function relireAilleurs(contenu, f, depot) {
 // Les dettes lues dans les comptes complets, face au bilan public du même jour. Le formulaire range les mêmes sommes autrement : ensemble, elles doivent redonner les mêmes cases.
 // accord : « juste » si tout redonne le bilan public, « faux » si quelque chose le contredit, « libre » s'il n'y avait rien à comparer. prete_accord : pareil pour ce que le groupe lui doit.
 function comparerDettes(d, comptes) {
-  const b = d.cloture && comptes ? serieComplete(comptes).find((e) => e.cloture === d.cloture)?.detail || null : null,
+  // ce formulaire est celui de la société seule : les comptes de son groupe, bien plus gros, n'ont rien à y faire
+  const seule = (l) => (l || []).filter((x) => x.bilan !== "K"),
+    sociaux = comptes && { ...comptes, exercices: seule(comptes.exercices), liasses: seule(comptes.liasses) };
+  const b = d.cloture && sociaux ? serieComplete(sociaux).find((e) => e.cloture === d.cloture)?.detail || null : null,
     trois = [d.groupe, d.divers, d.autres],
     lues = somme(trois.map((x) => x || 0)),
     cases = b?.divers != null && b.autresDettes != null ? b.divers + b.autresDettes : null;
@@ -817,7 +820,7 @@ function relireDettes(d, f, pages) {
   const l = [],
     x = comparerDettes(d, f.comptes),
     { b } = x;
-  if (!d.cloture) l.push(inconnu("Sans la date de clôture, ces montants ne peuvent pas être comparés au bilan public."));
+  if (!d.cloture) l.push(non("Il manque la date de clôture : sans elle, ces montants ne se comparent à rien et n'iront pas sur la fiche."));
   else if (!b) l.push(inconnu(`Aucun bilan public au ${dateLongue(d.cloture)} : rien à comparer.`));
   if (x.total != null)
     l.push(
@@ -863,7 +866,8 @@ function relireActionnaires(a, f, pages) {
     sommeLignes = somme(a.lignes.map((x) => x.actions || 0)),
     P3 = a.actions_morales,
     P4 = a.actions_physiques;
-  if (!a.cloture) l.push(inconnu("Sans la date de clôture, on ne sait pas de quand date cette liste."));
+  if (!a.cloture)
+    l.push(non("Il manque la date de clôture : sans elle, on ne sait pas de quand date cette liste, et elle n'ira pas sur la fiche."));
   if (P3 != null && P4 != null && a.total != null)
     l.push(
       P3 + P4 === a.total
@@ -908,9 +912,10 @@ function relireActionnaires(a, f, pages) {
     );
   if (a.total && a.nominal && a.cloture) {
     const calcule = a.total * a.nominal,
-      liasse = f.comptes?.liasses?.find((x) => x.cloture === a.cloture && x.bilan !== "K" && x.lignes.DA != null),
+      capitalDe = (x) => x.lignes[x.bilan === "S" ? "120" : "DA"],
+      liasse = f.comptes?.liasses?.find((x) => x.cloture === a.cloture && x.bilan !== "K" && capitalDe(x) != null),
       unite = liasse ? jugerUnite(liasse, f.comptes.capitaux || []).ub : 1,
-      bilan = liasse ? liasse.lignes.DA * unite : null,
+      bilan = liasse ? capitalDe(liasse) * unite : null,
       annonce = f.comptes?.capitaux?.findLast((c) => c.date <= a.cloture)?.capital ?? null,
       dit = `${entier(a.total)} actions de ${eur(a.nominal)} font ${rond(calcule)}`;
     if (bilan != null)
@@ -1060,7 +1065,7 @@ const suiteDuJour = (O, i) => {
 };
 // Des actions gratuites, créées le même jour avec des réserves, partagent la société sans rien y ajouter : le prix payé juste avant elles se multiplie par les actions d'avant.
 const avantGratuites = (L) => {
-  const i = L.findIndex((o, k) => k && o.sens === "incorporation" && (o.actions || enTout(o) > enTout(L[k - 1])));
+  const i = L.findIndex((o, k) => k && o.sens === "incorporation" && (o.actions || !enTout(o) || enTout(o) > enTout(L[k - 1])));
   return i < 0 ? L.at(-1) : L[i - 1];
 };
 // L'annonce légale de cette baisse du capital, quand l'acte raconte le rachat : même capital à l'arrivée, quelques mois au plus après.

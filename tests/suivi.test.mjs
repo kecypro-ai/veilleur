@@ -137,6 +137,7 @@ test("une annonce parue après l'écart ramène la société, avec sa raison", (
   assert.equal(matin(b, u).revenues.length, 1);
   assert.equal(matin(b, u).dans.length + matin(b, u).suivies.length, 0, "elle n'est montrée qu'une fois");
   assert.equal(lundi(b, u).revenues.length, 1);
+  assert.ok(lundi(b, u).revenues[0].examen, "les critères de la société revenue se voient aussi le lundi");
   changerEtape(b, { espace: u.espace, siren: S, vers: "ecartee", motif: "pas_vendeur", aujourdhui: jourLocal() });
   assert.equal(revenues(b, u.espace).length, 0, "écartée à nouveau : le même fait ne la ramène plus");
   annuler(b, { espace: u.espace, siren: S });

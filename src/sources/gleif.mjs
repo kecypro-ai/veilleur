@@ -1,7 +1,7 @@
 // Registre mondial des identifiants d'entités (GLEIF, données CC0) : ce que la société y a elle-même déclaré sur sa maison mère.
 // Une société n'y est que si une banque ou un marché le lui a demandé : un tiers environ de celles que l'on suit.
 import { lireJson } from "./http.mjs";
-import { nomDePartie, sembleUnePersonne } from "../noms.mjs";
+import { nomDePartie, PORTE_UNE_PERSONNE, sembleUnePersonne } from "../noms.mjs";
 import { casse, enParallele, lots } from "../outils.mjs";
 const BASE = "https://api.gleif.org/api/v1/lei-records",
   ENTETES = { Accept: "application/vnd.api+json" };
@@ -29,7 +29,7 @@ export async function groupes(sirens) {
     meres = new Map();
   for (const p of await enParallele(lots(sans, 80), 3, (l) => lire({ "filter[lei]": l.join(","), "page[size]": "200" })))
     for (const x of p.data || []) meres.set(x.id, x.attributes);
-  const cache = (n) => sembleUnePersonne(n) || (!/\s/.test(n.trim()) && !nomDePartie(n, true)); // un prénom seul se tait aussi
+  const cache = (n) => sembleUnePersonne(n) || PORTE_UNE_PERSONNE(n) || (!/\s/.test(n.trim()) && !nomDePartie(n, true)); // un prénom seul se tait aussi
   const parent = (x, k) => {
     const d = x.relationships?.[k]?.data;
     if (!d) return null;

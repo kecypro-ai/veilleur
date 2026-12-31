@@ -6,6 +6,23 @@ import { anneeDuGroupe, serieComptes } from "./exercices.mjs";
 import { deballer, joindre, jugerUnite, lireLiasse } from "./liasse.mjs";
 
 const MONTANTS = ["ca", "ebe", "ebit", "rn"];
+// Le bilan est en milliers. Le fichier des chiffres clés l'est d'habitude aussi, mais pas toujours, ni pour tous ses montants : chacun est comparé à la même case du bilan avant d'être multiplié.
+const voisins = (a, b) => Math.abs(a / b - 1) < 0.05;
+function enEuros(e, d, fois) {
+  const dit = (k) => (!e[k] || !d[k] ? null : voisins(e[k], d[k]) ? fois : voisins(e[k], d[k] * fois) ? 1 : null),
+    vus = [...new Set(MONTANTS.map(dit).filter(Boolean))],
+    commun = vus.length > 1 ? null : (vus[0] ?? fois); // sans repère, tout va comme le bilan ; deux échelles à la fois, on ne devine pas
+  for (const k of MONTANTS) {
+    if (!e[k]) {
+      if (d[k]) e[k] = d[k] * fois;
+      continue;
+    }
+    const x = dit(k) ?? commun;
+    e[k] = x ? e[k] * x : null;
+    if (x !== 1) e.corrige = true;
+  }
+  if (e.du_bilan) e.corrige = true;
+}
 function corriger({ exercices = [], liasses = [], capitaux = [] }) {
   const L = liasses.map((l) => ({ ...l, ...jugerUnite(l, capitaux) })),
     par = new Map(exercices.map((e) => [`${e.cloture}/${e.bilan}`, { ...e }]));
@@ -29,17 +46,24 @@ function corriger({ exercices = [], liasses = [], capitaux = [] }) {
       };
       par.set(cle, e);
     }
-    for (const k of MONTANTS) if (!e[k] && d[k]) e[k] = d[k];
-    if (l.ur > 1) {
-      for (const k of MONTANTS) if (e[k] != null) e[k] *= l.ur;
-      e.corrige = true;
-    }
+    if (l.ur > 1) enEuros(e, d, l.ur);
+    else for (const k of MONTANTS) if (!e[k] && d[k]) e[k] = d[k];
   }
   return { L, exercices: [...par.values()] };
 }
 export function serieComplete({ finances = null, clotures = [], creation = null, ...sources }) {
   const { L, exercices } = corriger(sources);
   return joindre(serieComptes(exercices, finances, { clotures: [...clotures, ...L.map((l) => l.cloture)], creation }), L);
+}
+// Les mêmes exercices, remis en euros : ceux de la société, puis ceux de son groupe.
+export function exercicesEnEuros(sources) {
+  const { exercices } = corriger(sources);
+  return ["C", "K"].flatMap((forme) =>
+    serieComptes(
+      exercices.filter((e) => (e.bilan === "K") === (forme === "K")),
+      null,
+    ).map((e) => ({ cloture: e.cloture, bilan: forme, ca: e.ca, rn: e.rn })),
+  );
 }
 export const groupeDe = (sources, serie) => anneeDuGroupe(corriger(sources).exercices, serie);
 

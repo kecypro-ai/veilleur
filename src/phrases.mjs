@@ -388,6 +388,7 @@ export function direCloche(c) {
     case "commissaire":
       return `Nouveau commissaire aux comptes en ${moisAnnee(c.date)}${c.nom ? ` : ${casse(c.nom)}` : ""}.`;
     case "filiale":
+      if (c.mere) return `La filiale d'un groupe étranger : au registre mondial, elle a déclaré pour maison mère ${c.mere}.`;
       return c.chef
         ? `Sans doute la filiale d'un groupe : sa présidente, ${c.chef}, n'est pas une société française.`
         : "Sans doute la filiale d'un groupe étranger : son nom finit par « France ».";

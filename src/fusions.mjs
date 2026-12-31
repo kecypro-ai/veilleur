@@ -422,7 +422,9 @@ export function lireProjet(brut, siren, nous) {
   if (!PROJET.test(t)) return null;
   const { numeros, V } = lecturesDe(t, siren, nous),
     sens = new Set(V.map((v) => DONNE.has(v.role)));
-  const role = sens.size === 1 ? V[0].role : null,
+  // disparaître et n'apporter qu'une branche ne vont pas ensemble, même si les deux donnent quelque chose
+  const disparait = V.map((v) => v.role === "est_absorbee");
+  const role = sens.size === 1 && (disparait.every(Boolean) || !disparait.some(Boolean)) ? V[0].role : null,
     face = (role && V.find((v) => v.face.length)?.face) || [];
   const projet =
     role === "absorbe" || role === "est_absorbee"

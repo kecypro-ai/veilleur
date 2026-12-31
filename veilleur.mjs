@@ -83,7 +83,11 @@ if (commande === "nuit") {
     process.exit(1);
   }
   try {
-    const r = await relireTout(b, (t) => console.log(t));
+    const r = await relireTout(
+      b,
+      (t) => console.log(t),
+      () => b.tenir(),
+    );
     console.log(`${r.societes} sociétés recalculées, ${r.erreurs.length} erreur(s)`, ...r.erreurs);
   } finally {
     b.liberer();

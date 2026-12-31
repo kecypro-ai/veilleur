@@ -196,7 +196,7 @@ export function examiner(s, c, aujourdhui) {
     );
   }
   if (c.investisseur_min != null) {
-    const a = s.inv_depuis ? ecartAnnees(s.inv_depuis, aujourdhui) : 0;
+    const a = s.inv_depuis ? ecartAnnees(s.inv_depuis, aujourdhui) : -1; // « 0 an » demande quand même un investisseur
     poser(
       `Investisseur probable depuis au moins ${pluriel(c.investisseur_min, "an")}`,
       a,

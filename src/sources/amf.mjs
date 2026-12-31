@@ -56,8 +56,8 @@ export async function gerants() {
     throw new ErreurSource("data.gouv.fr : la liste des sociétés de gestion a changé de forme");
   const par = new Map();
   for (const l of lignes) {
-    const siren = (l[rcs] || l[siret] || "").replace(/\D/g, "").slice(0, 9);
-    if (/^\d{9}$/.test(siren) && l[statut] === "Vivant" && !par.has(siren))
+    const siren = [l[rcs], l[siret]].map((t) => (t || "").replace(/\D/g, "").slice(0, 9)).find((t) => t.length === 9); // « Sans objet » d'un côté, le numéro de l'autre
+    if (siren && l[statut] === "Vivant" && !par.has(siren))
       par.set(siren, { siren, numero: l[numero], nom: casse(l[nom]).slice(0, 160), depuis: jour(l[depuis]) });
   }
   return {

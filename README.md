@@ -16,7 +16,7 @@ Je m'intéresse au métier d'investisseur. Veilleur part d'une question : que pe
 | Sources | 8, publiques et gratuites |
 | Annonces lues dans la nuit du 29 au 30 décembre 2026 | 13 095 |
 | Bilans recomptés | 22 923 |
-| Essais automatiques | 264 |
+| Essais automatiques | 287 |
 
 ## Retrouver le prix payé par un investisseur
 
@@ -96,7 +96,7 @@ Node.js seul, aucune bibliothèque. Les pages sont écrites par le serveur, la b
 | `src/actes.mjs`, `lecteur.mjs`, `claude-local.mjs` | les actes : lecture par l'IA, calculs, validation |
 | `src/suivi.mjs`, `retour.mjs`, `selection.mjs` | ce qu'une équipe suit, écarte, et ce qui revient |
 | `src/vues`, `public` | les pages et leur apparence |
-| `tests` | 264 essais, sans internet |
+| `tests` | 287 essais, sans internet |
 
 À lire aussi : le [mode d'emploi](docs/mode-d-emploi.md), [pour qui et pourquoi](PRODUCT.md), les [règles d'apparence](DESIGN.md) et la [sécurité](securite.md).
 

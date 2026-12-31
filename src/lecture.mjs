@@ -52,7 +52,8 @@ export function lireAdministration(brut) {
     .trim();
   if (!t) return [];
   // « X devient président représenté(e) par DUPONT Jean nom d'usage : DUPONT. » : la phrase ne se lit qu'une fois le représentant retiré
-  if (/\sdevient\s/.test(t)) t = t.replace(/\s+repr[ée]sent[ée](?:\(e\)|e)?s? par\s.*?(?=\.\s+\p{Lu}|\.?$)/gu, "");
+  if (/\sdevient\s/.test(t))
+    t = t.replace(/\s+repr[ée]sent[ée](?:\(e\)|e)?s? par\s.*?(?=(?<!(?<!\p{L})(?:MM?|Mr|Mme|Mlle|Dr|Me|\p{Lu}))\.\s+\p{Lu}|\.?$)/gu, ""); // le point de « M. » ne finit pas la phrase
   const sortie = [];
   const garder = (sens, role, noms) => {
     const r = roleDe(role);

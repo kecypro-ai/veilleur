@@ -50,7 +50,7 @@ const societes = [...COMPLETES, ...COMPTES].map((siren) => {
     x.annonces = tous("SELECT id, date, famille, type, precedente, faits FROM annonce WHERE siren = ? ORDER BY date, id", siren).map(
       (a) => ({ ...a, faits: JSON.parse(a.faits) }),
     );
-    x.organes = tous("SELECT cle, nom, siren_organe, qualite, role, investisseur, parti FROM organe WHERE siren = ?", siren);
+    x.organes = tous("SELECT cle, nom, siren_organe, qualite, role, parti FROM organe WHERE siren = ?", siren);
   }
   return x;
 });

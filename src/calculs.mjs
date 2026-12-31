@@ -1,7 +1,7 @@
 // Ce que le logiciel déduit des faits. Fonctions pures : mêmes faits, mêmes résultats.
 import { comparables } from "./exercices.mjs";
 import { detteDiverse } from "./liasse.mjs";
-import { groupeDe, serieComplete } from "./serie.mjs";
+import { exercicesEnEuros, groupeDe, serieComplete } from "./serie.mjs";
 import { entreesAuCapital, preuveDe } from "./prix.mjs";
 import { ecartJours, ecartAnnees, ajouterJours, jourValide } from "./outils.mjs";
 
@@ -378,7 +378,7 @@ export function rachatsDe(evenements, cloture, hausse = 0, nom = "") {
   const premier = ["absorbe", "recoit", "achete"].find((k) => L.some((r) => r.sens === k)); // une fusion pèse plus qu'un achat de fonds : on ne dit que le plus fort
   return L.filter((r) => r.sens === premier);
 }
-const NOM_DE_FILIALE = /\bFRANCE(?:\s+(?:SASU?|SARL|SA|S\.?A\.?S\.?|HOLDING))?$/i;
+const NOM_DE_FILIALE = /(?<!\b(?:DE|EN)\s)\bFRANCE(?:\s+(?:SASU?|SARL|SA|S\.?A\.?S\.?|HOLDING))?$/i;
 export function synthetiser({
   nom = "",
   exercices,
@@ -444,8 +444,6 @@ export function synthetiser({
   const baisse = baisses.at(-1),
     hausse = hausses.at(-1);
   const rachat = baisses.findLast((m) => m.variation >= -BAISSE_MAX);
-  const signe =
-    rachat && ecartAnnees(rachat.date, aujourdhui) <= 2 && entrees.some((m) => ecartAnnees(m.date, rachat.date) >= ANNEES_ANCIEN);
 
   /* Ce qui cloche : gravité 3 = à éclaircir avant tout, 2 = à regarder, 1 = à savoir. */
   const cloche = [],
@@ -550,11 +548,13 @@ export function synthetiser({
   const enPlace = organes.filter((o) => !o.parti),
     chef = enPlace.find((o) => o.role === "president");
   // une présidente sans numéro français est une société étrangère ; un nom en « France » est presque toujours une filiale. Une mère française déclarée au registre mondial passe avant : c'est une déclaration, pas une ressemblance.
-  const filiale = francaise ? null : chef && !chef.siren_organe ? chef.nom : NOM_DE_FILIALE.test(nom.trim()) ? "nom" : null;
+  // Une mère étrangère déclarée compte quand personne n'est connu à la présidence : ces déclarations vieillissent, et une présidente française dit que la société a changé de mains.
+  const mereAilleurs = !francaise && !chef && mere?.pays && mere.pays !== "FR" ? mere.nom || "une société étrangère" : null;
+  const filiale = francaise ? null : chef && !chef.siren_organe ? chef.nom : NOM_DE_FILIALE.test(nom.trim()) ? "nom" : mereAilleurs;
   // ce que chaque hausse du capital a rapporté à la société, et à quel prix
   const payees = entreesAuCapital({
       liasses,
-      exercices,
+      exercices: exercicesEnEuros({ exercices, liasses, capitaux }),
       capitaux,
       mouvements,
       evenements,
@@ -565,9 +565,10 @@ export function synthetiser({
     prix = payees.findLast((e) => e.prix);
   // l'investisseur supposé date de la première hausse, sauf si le bilan montre que personne n'y a payé de prime et qu'une autre a suivi
   const premiere = entrees.find((m) => payees.find((e) => e.date === m.date)?.preuve !== "aucune") || entrees[0];
+  const signe = rachat && ecartAnnees(rachat.date, aujourdhui) <= 2 && premiere && ecartAnnees(premiere.date, rachat.date) >= ANNEES_ANCIEN;
   const pres = ev("presidence_societe")[0];
   if (pres && premiere && pres.date > premiere.date) c("presidence", 1, { date: pres.date, nom: pres.detail.nom });
-  if (filiale) c("filiale", 1, { chef: filiale === "nom" ? null : filiale });
+  if (filiale) c("filiale", 1, mereAilleurs && filiale !== "nom" ? { mere: mereAilleurs } : { chef: filiale === "nom" ? null : filiale });
   const fonds = enPlace.filter((o) => o.role !== "commissaire" && estInvestisseur(o));
   cloche.sort((a, b) => b.gravite - a.gravite);
 

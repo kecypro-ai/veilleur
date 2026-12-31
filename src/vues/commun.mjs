@@ -40,7 +40,7 @@ export const icone = (nom, classe = "") =>
   new Html(`<svg class="icone ${classe}" viewBox="0 0 20 20" aria-hidden="true" focusable="false">${TRACES[nom]}</svg>`);
 // La fenêtre : allumée quand quelque chose s'est passé, éteinte quand Veilleur regarde encore sans rien dire.
 export const fenetre = (allumee = false, texte = "") =>
-  h`<span class="fenetre${allumee ? " allumee" : ""}"${texte ? new Html(` title="${texte}"`) : new Html(' aria-hidden="true"')}>${texte ? h`<span class="sr">${texte}</span>` : ""}</span>`;
+  h`<span class="fenetre${allumee ? " allumee" : ""}"${texte ? h` title="${texte}"` : new Html(' aria-hidden="true"')}>${texte ? h`<span class="sr">${texte}</span>` : ""}</span>`;
 export const neuf = h`<span class="neuf" title="Depuis votre dernière visite">Nouveau</span>`;
 export const marque = h`<span class="marque-mot" aria-hidden="true">Ve<i>ı</i>lleur</span>`;
 

@@ -258,6 +258,7 @@ async function geste(form, bouton, bloc = form.closest(".actions")) {
     fenetre?.classList.remove("allumee", "prise");
     occuper(form, bouton, false);
     bloc?.removeAttribute("aria-busy");
+    for (const s of $$("select[data-envoi]", form)) s.value = $("option[selected]", s)?.value ?? s.value; // rien n'a été enregistré : l'étape affichée redevient la vraie
     rater(e);
   }
 }
@@ -314,15 +315,17 @@ const signature = (x) =>
         `${e.dataset.societe} ${e.textContent.replace(/\s+/g, " ")} ${$("select option[selected]", e)?.value} ${$("[data-etat]", e)?.dataset.etat}`,
     )
     .join();
-async function rafraichir({ siren, nom, etat, dit, zones = $$("[data-vivante]"), revenue = false } = {}) {
+// silence : personne n'a cliqué, la page se tient seulement à jour. Une coupure d'une seconde ne la recharge pas ; une session finie, si.
+async function rafraichir({ siren, nom, etat, dit, zones = $$("[data-vivante]"), revenue = false, silence = revenue } = {}) {
   const moi = ++tour,
-    r = await fetch(location.href, { redirect: "error" }).catch(() => null);
-  if (!r?.ok || moi !== tour) return r?.ok ? undefined : location.reload();
+    r = await fetch(location.href, { redirect: "manual" }).catch(() => null);
+  if (moi !== tour) return;
+  if (!r?.ok) return silence && r?.type !== "opaqueredirect" ? undefined : location.reload();
   const doc = lire(await r.text());
   for (const vieux of zones) {
     const neuf = doc.getElementById(vieux.id),
       ecrits = $$("textarea", vieux).map((t) => t.value);
-    if (!neuf || (revenue && signature(vieux) === signature(neuf))) continue;
+    if (!neuf || (revenue && signature(vieux) === signature(neuf)) || (silence && vieux.innerHTML === neuf.innerHTML)) continue;
     const cle = (x) => (x.dataset.societe ? `s${x.dataset.societe}` : x.id || x.textContent.replace(/\d+/g, "").trim()),
       suivies = "[data-societe], .bloc-tete > h2, .etape-groupe > h3, .decisions li";
     const places = anime() ? new Map($$(suivies, vieux).map((x) => [cle(x), x.getBoundingClientRect()])) : null,
@@ -587,7 +590,7 @@ if (encours)
   (async () => {
     for (let i = 0; i < 400 && $("[data-encours]"); i++) {
       await pause(document.hidden ? 15_000 : 4000);
-      await rafraichir();
+      await rafraichir({ silence: true });
     }
   })();
 

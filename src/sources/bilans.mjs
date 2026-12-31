@@ -40,7 +40,7 @@ export async function lireBloc(url, bloc, voulus) {
     );
   const lignes = new Set();
   sirens.forEach((s, i) => {
-    if (voulus.has(s) && FORMES.has(formes[i])) lignes.add(i);
+    if (voulus.has(s) && FORMES.has(formes[i]) && dates[i] != null) lignes.add(i); // sans date de clôture, un bilan ne se range nulle part
   });
   if ([sirens, dates, formes, secrets].some((l) => l.length !== bloc.lignes))
     throw new ErreurSource("data.gouv.fr : bloc de bilans incomplet");
@@ -56,7 +56,7 @@ export async function lireBloc(url, bloc, voulus) {
       cloture: new Date(dates[i] * 864e5).toISOString().slice(0, 10),
       bilan: formes[i],
       confidentialite: secrets[i],
-      lignes: Object.fromEntries(cles.map((k, j) => [k, valeurs[j]])),
+      lignes: Object.fromEntries(cles.map((k, j) => [k, valeurs[j]]).filter(([k, v]) => k != null && v != null)),
     };
   });
 }

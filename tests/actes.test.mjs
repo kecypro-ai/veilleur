@@ -432,7 +432,7 @@ test("les comptes complets disent à qui la société doit, et leurs lignes doiv
   assert.deepEqual(etats({ autres: null }), ["oui", "inconnu", "oui"]);
   assert.deepEqual(etats({ prete: 9_000_000 }), ["oui", "oui", "non"], "plus que toutes les autres créances");
   assert.deepEqual(etats({ cloture: "2022-12-31" }), ["inconnu"]);
-  assert.deepEqual(etats({ cloture: null }), ["inconnu"]);
+  assert.deepEqual(etats({ cloture: null }), ["non"], "sans date, ces montants n'iraient nulle part");
   // les personnes physiques : le renvoi de l'imprimé peut porter sur les deux lignes, donc on ne le compare qu'aux deux réunies
   assert.deepEqual(etats({ personnes: 36_000_000 }), ["oui", "oui", "oui"]);
   assert.deepEqual(etats({ personnes: 40_000_000 }), ["oui", "oui", "non", "oui"]);

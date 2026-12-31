@@ -146,8 +146,10 @@ export const PORTE_UNE_PERSONNE = (n) => {
     .replace(/\s+/g, " ")
     .trim();
   const mots = nu.split(" "),
-    prenom = cle(mots[0].split("-")[0]);
-  // « EVA KZ » et « PAUL & LOLA » ne sont pas quelqu'un ; « CABINET DURAND PAUL » l'est, prénom à la fin.
+    prenom = cle(mots[0].split("-")[0]),
+    fin = cle(mots.at(-1)),
+    aLaFin = fin.split("-").every((x) => PRENOMS.has(x)) && !SAINT.test(cle(mots.at(-2) || ""));
+  // « EVA KZ » et « PAUL & LOLA » ne sont pas quelqu'un ; « CABINET DURAND PAUL » et « SARL DURAND PAUL » le sont, prénom à la fin.
   return (
     mots.length > 1 &&
     mots.length < 5 &&
@@ -155,7 +157,7 @@ export const PORTE_UNE_PERSONNE = (n) => {
     !MOTS_SOCIETE.test(nu) &&
     !/\bENGINEERING\b/i.test(nu) &&
     mots.slice(1).some((m) => /[AEIOUY]/.test(cle(m))) &&
-    (PRENOMS.has(prenom) || (LIBERAL.test(n) && (PRENOMS_RARES.has(prenom) || PRENOMS.has(cle(mots.at(-1))))))
+    (PRENOMS.has(prenom) || (aLaFin && !/\d/.test(nu)) || (LIBERAL.test(n) && PRENOMS_RARES.has(prenom)))
   );
 };
 // Dernier filet, après toutes les règles : une longue capitale suivie d'un mot en minuscules, tout au bout, qui n'est pas un mot de société ; ou un prénom seul.
@@ -285,6 +287,12 @@ export function nomDePartie(brut, sure = false) {
   return n;
 }
 
+// Une « société » que le registre donne sans numéro : rien ne prouve que c'en est une. « J. DURAND » ou « Tao DURAND » s'y taisent aussi.
+export const sansNumeroTue = (n) =>
+  sembleUnePersonne(n) ||
+  (!MOTS_SOCIETE.test(n) &&
+    (INITIALES.test(n) || /^(?:\p{Lu}{2,}['’-]?\s+\p{Lu}\p{Ll}[\p{L}'’-]*|\p{Lu}\p{Ll}[\p{L}'’-]*\s+\p{Lu}['’]?\p{Lu}{2,})$/u.test(n)));
+
 export const PERSONNE =
   /(?<![\p{L}\d_])(?:(?:M\.|Mme|Mlle|Mr|Monsieur|Madame|Mademoiselle)\s|née?(?:\(e\))?\s(?:le|à)(?!\p{L})|épou[sx]e?(?!\p{L}))|demeurant/iu;
 
@@ -292,6 +300,8 @@ export const PERSONNE =
 // Oui si un prénom ou un titre touche un nom propre : « Jean Dupont », « DUPONT JEAN », « Li Wei », « Paul de La Tour », « Maître Dupont ». Non pour « rue Jean Durand », « lycée Jean Durand », « Saint Jean », « la Marine de Brest ».
 const LIEUX =
   /^(?:RUE|AVENUE|AVE?|BOULEVARD|BL?V?D|PLACE|ALLEES?|IMPASSE|CHEMIN|QUAI|COURS|ROUTE|SQUARE|PASSAGE|CITE|ESPLANADE|VOIE|FAUBOURG|LIEU|LOTISSEMENT|RESIDENCE|BAT(?:IMENT)?|IMMEUBLE|TOUR|PARC|ZONE|Z[AEI]|ZAC|TECHNOPOLE|CAMPUS|PORT|PONT|GARE|QUARTIER|VILLE|COMMUNES?|SITE|ESPACES?|CENTRES?|HOPITAL|HOPITAUX|CH[RU]?|CHRU|GH|CLCC|CLINIQUE|CASERNE|FOYER|LYCEES?|COLLEGES?|ECOLES?|SCOLAIRE|UNIVERSITE|INSTITUT|LABORATOIRE|FONDATION|MUSEE|MEDIATHEQUE|BIBLIOTHEQUE|THEATRE|SALLE|STADE|GYMNASE|PISCINE|ABBE)$/;
+// « le parc de la Marne », mais « l'entretien du parc par Paul Durand » : après ces mots, on ne parle plus du lieu.
+const HORS_LIEU = /^(?:PAR|POUR|AVEC|CHEZ|ENTRE|(?:ASSURE|REALISE|CONFIE|ANIME|DIRIGE|PILOTE|SOUSCRIT)E?S?)$/;
 const PAS_UN_NOM =
     /^(?:ET|DE|DU|DES|LAS?|LES?|EN|AUX?|OU|UNE?|SUR|SOUS|PAR|POUR|AVEC|SANS|DANS|EST|SOIT|SA|SON|SES|II|III|IV|RCS|CEDEX|SIREN|SIRET|APE|TVA|TTC|ADP|AGA|BSA|BSPCE|OCA|EBITDA?|EURIBOR|LBO|SPV|IPO|ESG|RSE|KITS?|LOTS?|WEB|AW|TV|MS|OPUS|SOURCE|LOGICIELS?|PROGICIELS?|GRANDE?|COMMUNAUTE)$/,
   DEBUTS_DE_NOM = /^(?:DE|DU|DES|D|LE|LA|L|O|VAN|VON|DER|DEN|DI|DA|DEL|DELLA|EL|AL|BEN)$/;
@@ -316,7 +326,10 @@ export function citeUnePersonne(t, large = true) {
   const connu = (y) => PRENOMS.has(y) || PRENOMS_RARES.has(y),
     prenom = (x) => !PAS_UN_PRENOM.test(x.k) && !SAINT.test(x.k) && (connu(x.k) || (x.k.includes("-") && x.k.split("-").every(connu)));
   const enLieu = (i) => {
-    for (let j = i - 1; j >= 0 && j > i - 7 && !/[.,;:()\d]/.test(t.slice(J[j].fin, J[j + 1].ou)); j--) if (LIEUX.test(J[j].k)) return true;
+    for (let j = i - 1; j >= 0 && j > i - 7 && !/[.,;:()\d]/.test(t.slice(J[j].fin, J[j + 1].ou)); j--) {
+      if (HORS_LIEU.test(J[j].k)) return false;
+      if (LIEUX.test(J[j].k)) return true;
+    }
     return false;
   };
   return (

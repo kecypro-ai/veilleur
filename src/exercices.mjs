@@ -27,7 +27,7 @@ function remettreEnEuros(serie) {
   const aCorriger = morceaux.filter((m, i) => {
     const avant = morceaux[i - 1]?.at(-1),
       apres = morceaux[i + 1]?.[0],
-      bords = [avant && fois(avant, m[0]), apres && fois(apres, m.at(-1))].filter((x) => x !== undefined);
+      bords = [avant && fois(avant, m[0]), apres && fois(apres, m.at(-1))].filter((x) => x != null);
     if (bords.length === 2) return bords.every((x) => x > 333 && x < 3000);
     // au bout de la série il n'y a qu'une voisine : il faut un rapport proche de mille, une grande société, et un résultat dans la même unité
     return (
@@ -35,7 +35,7 @@ function remettreEnEuros(serie) {
       bords[0] > 600 &&
       bords[0] < 1700 &&
       m.some(memeUnite) &&
-      m.every((e) => e.ca >= 1e4 && (memeUnite(e) || Math.abs(e.rn) >= 10 * e.ca))
+      m.every((e) => e.ca >= 1e3 && (e.rn == null || memeUnite(e) || Math.abs(e.rn) >= 10 * e.ca))
     );
   });
   for (const e of aCorriger.flat()) {
@@ -126,6 +126,8 @@ export function serieComptes(exercices, finances, { clotures = [], creation = nu
         ...(e.du_bilan ? { du_bilan: true } : {}),
       };
     });
+  // un montant impossible s'écarte d'abord : comparées à lui, ses voisines justes passeraient pour des milliers
+  serie.filter((e) => e.ca > CA_MAX).forEach(nettoyer);
   remettreEnEuros(serie);
   serie.forEach(nettoyer);
   const memes = [...parCloture.keys()],

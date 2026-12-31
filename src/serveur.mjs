@@ -1097,7 +1097,8 @@ export async function demarrer({
     horloge = setInterval(() => {
       const d = new Date(),
         h = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-      if (h >= config.HEURE_NUIT && b.etat("nuit_lancee") !== jourLocal(d)) {
+      // une lecture lancée à la main tourne encore : celle de la nuit attend qu'elle finisse
+      if (h >= config.HEURE_NUIT && b.etat("nuit_lancee") !== jourLocal(d) && !enCours()) {
         b.noter("nuit_lancee", jourLocal(d));
         lancerNuit(["--planifiee"]);
       }
