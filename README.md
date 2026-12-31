@@ -16,7 +16,7 @@ Je m'intéresse au métier d'investisseur. Veilleur part d'une question : que pe
 | Sources | 8, publiques et gratuites |
 | Annonces lues dans la nuit du 29 au 30 décembre 2026 | 13 095 |
 | Bilans recomptés | 22 923 |
-| Essais automatiques | 224 |
+| Essais automatiques | 264 |
 
 ## Retrouver le prix payé par un investisseur
 
@@ -50,7 +50,7 @@ L'écart va toujours dans le même sens pour deux raisons : les frais de l'opér
 - **Chaque bilan est recompté.** L'actif doit égaler le passif, et chaque total ses lignes. Sur 22 923 bilans, 95 % tombent juste partout. Pour les autres, le chiffre douteux n'est pas montré.
 - **Deux sources qui ne se copient pas.** Le capital du bilan est comparé à celui des annonces légales. Ils sont d'accord dans 96 % des cas, sur 17 996 bilans.
 - **Une supposition reste une supposition.** « Un investisseur est probablement là » n'est jamais écrit comme un fait.
-- **Aucun nom de personne.** Ils sont retirés dès la lecture.
+- **Pas de nom de personne.** Ils sont retirés dès la lecture. Dans le doute, Veilleur se tait, même si c'est une société qui porte ce nom.
 
 ## L'IA recopie, les calculs vérifient, une personne signe
 
@@ -68,6 +68,7 @@ Sur trois vrais documents, deux actes et des comptes annuels de 90 pages, la lec
 - **Voir une vente entre deux actionnaires.** Cet argent ne passe pas par la société, il n'apparaît pas au bilan.
 - **Lire des comptes confidentiels.** Beaucoup de petites sociétés gardent les leurs.
 - **Prédire une vente.** Il montre des faits datés, à une personne d'en juger.
+- **Reconnaître tous les noms de personnes.** Il s'appuie sur la liste des prénoms de l'Insee : un prénom absent de cette liste peut passer. Une relecture du code, fin décembre 2026, en a trouvé 14 dans la base. Les règles ont été resserrées et ces noms effacés.
 - **Tourner en ligne.** Il fonctionne sur un ordinateur. Ce qui manque pour l'héberger est listé dans [`securite.md`](securite.md).
 
 ## L'essayer
@@ -95,7 +96,7 @@ Node.js seul, aucune bibliothèque. Les pages sont écrites par le serveur, la b
 | `src/actes.mjs`, `lecteur.mjs`, `claude-local.mjs` | les actes : lecture par l'IA, calculs, validation |
 | `src/suivi.mjs`, `retour.mjs`, `selection.mjs` | ce qu'une équipe suit, écarte, et ce qui revient |
 | `src/vues`, `public` | les pages et leur apparence |
-| `tests` | 224 essais, sans internet |
+| `tests` | 264 essais, sans internet |
 
 À lire aussi : le [mode d'emploi](docs/mode-d-emploi.md), [pour qui et pourquoi](PRODUCT.md), les [règles d'apparence](DESIGN.md) et la [sécurité](securite.md).
 

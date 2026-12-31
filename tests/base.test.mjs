@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { ouvrir, VERSIONS } from "../src/base.mjs";
 import { retour } from "../src/retour.mjs";
@@ -35,4 +36,12 @@ test("une mise à jour qui échoue laisse la base comme avant", () => {
 test("une sauvegarde par jour, sept au plus, et les copies faites à la main restent", async () => {
   const b = ouvrir(path.join(dossier, "s", "veilleur.sqlite")), ou = path.join(dossier, "s", "sauvegardes"); fs.mkdirSync(ou); for (let i = 1; i <= 9; i++) fs.writeFileSync(path.join(ou, `veilleur-2026-01-0${i}.sqlite`), "vieux"); fs.writeFileSync(path.join(ou, "avant-sources-2026-12-25.sqlite"), "à la main");
   const f = await b.sauvegarder(), l = fs.readdirSync(ou).sort(); assert.equal(l.filter(x => x.startsWith("veilleur-")).length, 7); assert.ok(l.includes("avant-sources-2026-12-25.sqlite")); assert.ok(l.includes(path.basename(f))); const c = new DatabaseSync(f, { readOnly: true }); assert.equal(c.prepare("PRAGMA integrity_check").get().integrity_check, "ok"); assert.equal(c.prepare("PRAGMA user_version").get().user_version, VERSIONS.length); c.close(); b.fermer();
+});
+test("une sauvegarde coupée au milieu ne laisse jamais une copie abîmée sous le nom du jour", async () => {
+  const ici = path.join(dossier, "coupee"), chez = path.join(ici, "veilleur.sqlite"), ou = path.join(ici, "sauvegardes"), b = ouvrir(chez); b.db.exec("CREATE TABLE gros (x BLOB); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400) INSERT INTO gros SELECT randomblob(100000) FROM n"); b.fermer();   // 40 Mo : de quoi l'arrêter en route
+  const copies = () => (fs.existsSync(ou) ? fs.readdirSync(ou).filter(f => f.endsWith(".sqlite")) : []), entiere = f => { const c = new DatabaseSync(f); try { return c.prepare("PRAGMA integrity_check").get().integrity_check === "ok" && c.prepare("SELECT count(*) AS n FROM gros").get().n === 400; } catch { return false; } finally { c.close(); } };
+  const p = spawn(process.execPath, ["--input-type=module", "-e", `const { ouvrir } = await import(${JSON.stringify(new URL("../src/base.mjs", import.meta.url).href)}); await ouvrir(${JSON.stringify(chez)}).sauvegarder();`], { stdio: "ignore" }), fini = new Promise(r => p.once("exit", r));
+  while (p.exitCode === null && !copies().some(f => fs.statSync(path.join(ou, f)).size > 4e6)) await new Promise(r => setTimeout(r, 1));
+  p.kill("SIGKILL"); await fini; assert.ok(copies().length, "elle avait commencé"); for (const f of copies().filter(f => f.startsWith("veilleur-"))) assert.ok(entiere(path.join(ou, f)), `${f} porte le nom d'une vraie sauvegarde et ne se lit pas`);
+  const z = ouvrir(chez), jour = `veilleur-${new Date().toISOString().slice(0, 10)}.sqlite`; fs.writeFileSync(path.join(ou, `${jour}-wal`), "reste d'une copie d'avant"); const f = await z.sauvegarder(); z.fermer(); assert.equal(path.basename(f), jour); assert.ok(entiere(f)); assert.deepEqual(fs.readdirSync(ou), [jour], "la suivante est bonne, et ne laisse rien traîner");
 });

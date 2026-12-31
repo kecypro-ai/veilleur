@@ -1,6 +1,6 @@
 // Marchés publics : les « données essentielles de la commande publique », publiées par les acheteurs et réunies par le ministère de l'Économie (Licence Ouverte).
 // Chaque acheteur déclare lui-même : des marchés manquent, et beaucoup de montants sont des plafonds. On les liste, on ne les additionne jamais.
-import { PERSONNE } from "../noms.mjs";
+import { citeUnePersonne, PERSONNE } from "../noms.mjs";
 import { ErreurSource, lireJson } from "./http.mjs";
 const BASE = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/decp-2022-marches-valides";
 export const PAGE = "https://data.economie.gouv.fr/explore/dataset/decp-2022-marches-valides/";
@@ -41,7 +41,7 @@ export async function marches(sirens) {
       const cle = `${siren}/${acheteur}/${dit(x.id) || le}`, publie = jour(x.datepublicationdonnees), deja = par.get(cle);
       if (deja && (deja.publie || "") >= (publie || "")) continue;
       const objet = intitule(dit(x.objet) || "").slice(0, 300);
-      par.set(cle, { cle, siren, date: le, publie, acheteur, objet: PERSONNE.test(objet) ? "" : objet, montant: x.montant > 0 ? x.montant : null, mois: x.dureemois > 0 && x.dureemois < 600 ? x.dureemois : null, a_plusieurs: titulaires.length > 1 ? 1 : 0, cadre: dit(x.idaccordcadre) ? 1 : 0 });
+      par.set(cle, { cle, siren, date: le, publie, acheteur, objet: PERSONNE.test(objet) || citeUnePersonne(objet, false) ? "" : objet, montant: x.montant > 0 ? x.montant : null, mois: x.dureemois > 0 && x.dureemois < 600 ? x.dureemois : null, a_plusieurs: titulaires.length > 1 ? 1 : 0, cadre: dit(x.idaccordcadre) ? 1 : 0 });
     }
   }
   return [...par.values()];

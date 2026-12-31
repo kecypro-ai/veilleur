@@ -4,6 +4,7 @@
 import { nomDeSociete, reparer, texteSansPersonne } from "./noms.mjs";
 import { lireOperation } from "./operations.mjs";
 import { lireModification } from "./fusions.mjs";
+import { jourEcrit } from "./outils.mjs";
 
 const json = x => { if (x == null || typeof x === "object") return x ?? null; try { return JSON.parse(x); } catch { return null; } };
 export const sirensDe = a => [...new Set((Array.isArray(a.registre) ? a.registre : String(a.registre || "").split(",")).map(r => r.replace(/\D/g, "")).filter(r => r.length === 9))];
@@ -93,7 +94,7 @@ export function lireAnnonce(a, siren = sirenDe(a), suite = "") {
   const d = json(a.depot);
   if (d?.dateCloture) faits.depot = { cloture: d.dateCloture.slice(0, 10), confidentiel: /confidentialit/i.test(d.descriptif || ""), consolide: /consolid/i.test(d.typeDepot || "") };
   const j = json(a.jugement);
-  if (j && (j.nature || j.famille)) faits.jugement = { famille: j.famille || "", nature: (j.nature || j.famille || "").slice(0, 160), date: j.date?.slice(0, 10) || null, type: j.type || "" };
+  if (j && (j.nature || j.famille)) faits.jugement = { famille: j.famille || "", nature: (j.nature || j.famille || "").slice(0, 160), date: jourEcrit(j.date), type: j.type || "" };
   const acte = json(a.acte);
   if (acte && vente) faits.acte = lireOperation(a, siren);
   if (acte?.immatriculation?.categorieImmatriculation) faits.acte = { categorie: String(acte.immatriculation.categorieImmatriculation).slice(0, 160) };

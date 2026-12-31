@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lireAdministration } from "../src/lecture.mjs";
-import { nomDePartie, nomDeSociete } from "../src/noms.mjs";
+import { citeUnePersonne, nomDePartie, nomDeSociete, PERSONNE, sembleUnePersonne, texteSansPersonne } from "../src/noms.mjs";
 
 const net = t => t.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
 const SOCIETES = ["ALPHA TECHNOLOGIES", "Beta Capital Partners", "GAMMA HOLDING LIMITED", "DELTA SAS", "EPSILON", "Zeta Inc.", "ETA (association)", "THETA INVEST", "Iota", "KAPPA FRANCE", "LAMBDA 2", "SOCIETE NATIONALE MU TELEVISION", "Société des lecteurs de Nu", "XI PARTICIPATIONS (SAS)", "OMICRON B.V.", "PI \"P.I.\"", "RHO & ASSOCIES", "SIGMA"];
@@ -57,4 +57,37 @@ test("dans une fusion, les noms de sociétés qui ressemblent à des prénoms re
   // une société qui porte le nom d'une personne se tait aussi ; un métier ou une activité, non
   for (const n of ["CABINET CAMILLE DURAND ET ASSOCIES", "Camille Durand & Associés", "SCP CAMILLE DURAND", "CAMILLE DURAND SAS", "CABINET JEAN-PAUL DURAND SA"]) { assert.equal(nomDePartie(n, true), null, n); assert.equal(nomDeSociete(n), null, n); }
   for (const n of ["CABINET EPSILON ET ASSOCIES", "MARTIN AUDIT SAS", "GAMMA & ASSOCIES"]) assert.equal(nomDePartie(n, true), n, n);
+});
+test("un nom étranger, absent des listes de prénoms, se trahit par sa mise en page", () => {
+  for (const n of ["Tuncayhan BOZKIRAN", "BOZKIRAN Tuncayhan", "T. BOZKIRAN", "SÉCO Tuncayhan", "Tuncayhan BELLÉVILLE", "DE SA Nuno", "SA Nuno", "LE CO Tuncayhan"]) { assert.equal(nomDeSociete(n), null, n); assert.equal(nomDePartie(n), null, n); }      // « CO » dans « SÉCO » et « VILLE » dans « BELLÉVILLE » ne sont pas des mots de société
+  for (const n of ["SA Oméga", "OMÉGA SOCIÉTÉ NOUVELLE", "Oméga Développement", "Oméga Stratégie", "UNIVERSITÉ OMÉGA"]) assert.equal(nomDeSociete(n), n, n);
+});
+test("« France » est aussi un prénom, un prénom peut finir le nom, une formule n'en fait pas partie", () => {
+  for (const n of ["DURANDEL France", "LE GOFFIC France", "DURANDEL France Marie", "France DURANDEL", "Société de commissaires aux comptes Camille DURANDEL", "SOCIETE DE COMMISSAIRES AUX COMPTES CAMILLE DURANDEL", "EURL DE COMMISSAIRES AUX COMPTES CAMILLE DURANDEL", "CABINET DURANDEL CAMILLE", "STE CAMILLE DURANDEL"]) assert.equal(nomDeSociete(n), null, n);
+  for (const [n, garde] of [["RSM France", "RSM France"], ["DURANDEL France Médias", "DURANDEL France Médias"], ["France TELECOM", "France TELECOM"], ["DURANDEL FRANCE", "DURANDEL FRANCE"], ["Oméga France", "Oméga France"], ["SOCIETE DE COMMISSAIRES AUX COMPTES OMEGA AUDIT", "OMEGA AUDIT"], ["SCP DURANDEL-MARTINET-LEBLOND-JEAN", "SCP DURANDEL-MARTINET-LEBLOND-JEAN"]]) assert.equal(nomDeSociete(n), garde, n);
+});
+test("une personne rangée parmi les sociétés se reconnaît jusqu'à cinq mots", () => {
+  for (const n of ["CAMILLE PAUL DURANDEL MARTINET", "DE LA TOURNELLE CAMILLE", "DURANDEL MARTINET CAMILLE PAUL", "JEAN-PAUL DE LA TOURNELLE"]) assert.equal(sembleUnePersonne(n), true, n);
+  for (const n of ["CONSEIL OMEGA DE SAINT PAUL", "HABITAT OMEGA DE SAINT PAUL", "OMEGA - SOCIETA' PER AZIONI", "ALPHA BETA GAMMA DELTA"]) assert.equal(sembleUnePersonne(n), false, n);
+});
+
+/* ---------- Les textes libres : annonces, activités vendues, extraits et clauses d'un acte, objets de marchés ---------- */
+const ECRITURES = { "Prénom Nom": (N, P) => `${P} ${N}`, "Prénom NOM": (N, P) => `${P} ${N.toUpperCase()}`, "PRÉNOM NOM": (N, P) => `${P} ${N}`.toUpperCase(), "NOM Prénom": (N, P) => `${N.toUpperCase()} ${P}`, "Nom Prénom": (N, P) => `${N[0].toUpperCase()}${N.slice(1)} ${P}`, "NOM PRÉNOM": (N, P) => `${N} ${P}`.toUpperCase(), "P. Nom": (N, P) => `${P[0]}. ${N}` };
+const FAMILLES = ["Durandel", "Le Goffic", "de La Tournelle", "d'Artoise", "O'Briant", "Smithson-Jonas", "Zhuang"], CONNUS = ["Jean", "Marie-Claire", "Zoé", "Noé", "Élodie", "Camille", "Weiwei"], INCONNUS = ["Tuncayhan", "Oluwaseun"];
+const ACTES = [x => `${x} souscrit 500 actions nouvelles au prix de 10 euros`, x => `les 500 actions nouvelles sont souscrites par ${x}, associé`], ANNONCES = [x => `modification survenue sur l'administration. Administrateur partant : ${x}`, x => `modification survenue sur l'administration. ${x} est nommé président`, x => `Nomination de ${x} en qualité de gérant`];
+test("un texte libre qui cite quelqu'un ne se garde pas, quelle que soit l'écriture du nom", () => {
+  const fuites = []; let n = 0;
+  for (const [e, ecrire] of Object.entries(ECRITURES)) for (const N of FAMILLES) for (const [P, phrases] of [...CONNUS.map(P => [P, [...ACTES, ...ANNONCES]]), ...INCONNUS.map(P => [P, ANNONCES])]) for (const phrase of phrases) { n++; const t = phrase(ecrire(N, P)); if (texteSansPersonne(t)) fuites.push(`${e} | ${t}`); }
+  for (const P of ["Jean", "Camille", "José"]) for (const N of ["Ly", "Le", "Vo"]) for (const t of [`${P} ${N} souscrit 500 actions`, `${N.toUpperCase()} ${P} souscrit 500 actions`]) { n++; if (texteSansPersonne(t)) fuites.push(`deux lettres | ${t}`); }
+  assert.deepEqual(fuites.slice(0, 25), [], `${fuites.length} fuites sur ${n}`);
+  for (const t of ["né à Lyon", "Né(e) le 01/01/1970 à Lyon", "épouse Durandel", "Rectification du nom de l'administrateur : Durandel Tuncayhan", "le nom du président est Durandel et non Durendal", "devant Maître Durandel, notaire", "souscrites par TUNCAYHAN BOZKIRAN"]) assert.equal(texteSansPersonne(t), null, t);
+  for (const t of ["née le", "né à", "épouse", "né(e) le 3 mai"]) assert.ok(PERSONNE.test(` ${t} `), t);
+});
+test("une rue, une ville, une formule ou une catégorie d'actions n'est pas quelqu'un", () => {
+  for (const t of ["Sociétés ayant participé à l'opération de fusion : OMEGA Sté par actions simplifiée RCS 000000018, 20 Rue Jean Durandel 69003 LYON", "Transfert du siège au 5 avenue du Docteur Paul Durandel", "RCS SAINT MALO 000 000 018", "Modification du nom, nom d'usage, prénom ou de la dénomination", "Nomination du Président du Conseil d'Administration", "dissolution sans liquidation, transmission universelle du patrimoine à l'associé unique OMEGA HOLDING",
+    "la société OMEGA CROISSANCE FPCI souscrit 5 000 Actions P au prix de 1 000 euros", "L'Assemblée Générale décide d'augmenter le capital", "émission de 1 000 Actions ADP A", "Attribution BSPCE 2022 aux salariés", "Les actions de catégorie A. Toute vente doit être notifiée", "S.A. OMEGA au capital de 100 000 euros", "souscription par la société KAPPA NOVA de 500 actions", "Toute vente à un tiers est soumise à l'accord des associés"]) assert.equal(texteSansPersonne(t), t, t);
+});
+test("dans l'objet d'un marché, un logiciel ou un lycée qui porte un prénom reste", () => {
+  for (const t of ["MAINTENANCE DU LOGICIEL MARCO", "Logiciel SEDIT RH", "Fourniture de kits ELISA", "Travaux au lycée Jean Durandel", "Centre Hospitalier Paul Durandel", "médiathèque Paul de Durandel et l'espace Jean Martinet", "commune de Saint Jean de Durandel", "Service logistique de la Marine de Brest", "E.SEDIT RH", "Serveurs du C.H. du Mans", "Logiciel ALMA", "Conception Assistée par Ordinateur", "Régie de Chauffage Urbain"]) assert.equal(citeUnePersonne(t, false), false, t);
+  for (const t of ["MALT- Camille Durandel (pilotage du projet)", "conférence de Paul Durandel et Camille Martinet", "Plateforme C.Durandel", "Mission de DURANDEL Camille", "Atelier de Cindy Durandel", "ANIMATION ASSUREE PAR CAMILLE DURANDEL"]) assert.equal(citeUnePersonne(t, false), true, t);
 });

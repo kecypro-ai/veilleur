@@ -15,6 +15,8 @@ export const lundiDe = j => ajouterJours(j, (8 - new Date(j.slice(0, 10) + "T12:
 export const ecartAnnees = (a, b) => ecartJours(a, b) / 365.25;
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+// « 2011-05-16 », ou « 16 mai 2011 » dans les vieilles annonces.
+export const jourEcrit = t => { const nu = x => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), m = /^\s*(\d{1,2})(?:er)?\s+(\p{L}+)\s+(\d{4})/u.exec(t || ""), i = m ? MOIS.findIndex(x => nu(x) === nu(m[2])) : -1; return jourValide(i < 0 ? String(t || "").slice(0, 10) : `${m[3]}-${String(i + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`) || null; };
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 // Un instant (heure universelle) est d'abord ramené au jour d'ici.

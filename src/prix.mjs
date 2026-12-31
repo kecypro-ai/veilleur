@@ -43,7 +43,7 @@ export function entreesAuCapital({ liasses = [], exercices = [], capitaux = [], 
       if (apres && !mouvements.some(x => x.variation < 0 && x.date > m.date && x.date <= apres.cloture) && !brouille(evenements, ajouterJours(m.date, -400), apres.cloture)) e.preuve = apres.v("DB") > 0.1 * cree ? "prime" : egal(apres.capital, m.apres) ? "aucune" : undefined;
       return non(!avant ? "avant" : !apres && ecartJours(m.date, aujourdhui) < COMPTES_ATTENDUS ? "a_venir" : "bilan");
     }
-    const { a, z, suite } = paire, d = c => z.v(c) - a.v(c), dA = z.milliers ? suite.at(-1).apres - suite[0].avant : d("DA"), dB = d("DB"), argent = dA + dB, prime = dB > 0.1 * dA;
+    const { a, z, suite } = paire, d = c => z.v(c) - a.v(c), dA = a.milliers || z.milliers ? suite.at(-1).apres - suite[0].avant : d("DA"), dB = d("DB"), argent = dA + dB, prime = dB > 0.1 * dA;
     e.bilan_le = z.cloture;
     if (dB < -1) return non("prime_utilisee");
     if (!prime) { e.preuve = "aucune"; return non("aucune_prime"); }

@@ -39,3 +39,8 @@ test("chaque panne se dit avec une phrase utile", async () => {
   jouer({ structured_output: undefined }); await assert.rejects(lire(), /tableau complet/); jouer({ structured_output: LU, stop_reason: "refusal" }); await assert.rejects(lire(), /refusé/); jouer("rien\n"); await assert.rejects(lire(), /n'a pas pu lire/);
   jouer("muet"); await assert.rejects(lire({ duree: 700 }), /trop de temps/); LECTEUR.programme = [path.join(dossier, "absent.exe"), []]; await assert.rejects(lire(), /ne démarre pas/); LECTEUR.programme = [process.execPath, [faux]];
 });
+test("un programme absent ou abîmé se dit avec une phrase, et ne laisse aucun dossier derrière lui", async () => {
+  const abime = path.join(dossier, "abime.exe"), coin = fs.mkdtempSync(path.join(dossier, "coin-")), CLES = ["TEMP", "TMP", "TMPDIR"], env = CLES.map(k => process.env[k]); fs.writeFileSync(abime, "pas un programme", { mode: 0o755 }); for (const k of CLES) process.env[k] = coin;
+  try { for (const prog of [abime, path.join(dossier, "absent.exe")]) { LECTEUR.programme = [prog, []]; await assert.rejects(lire(), e => /ne démarre pas/.test(e.message) && !!e.detail, prog); await new Promise(r => setTimeout(r, 200)); assert.deepEqual(fs.readdirSync(coin), [], prog); } }
+  finally { LECTEUR.programme = [process.execPath, [faux]]; CLES.forEach((k, i) => { if (env[i] === undefined) delete process.env[k]; else process.env[k] = env[i]; }); }
+});

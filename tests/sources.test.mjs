@@ -2,12 +2,14 @@
 import test, { after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { baseEssai } from "./aide.mjs";
 import { ouvrir } from "../src/base.mjs";
-import { SOURCES, completer, lireBilans, lireGerants, lireGroupes, lireMarches, organesDe, recalculer } from "../src/moteur.mjs";
+import { SOURCES, completer, lireBilans, lireEffectifs, lireGerants, lireGroupes, lireMarches, organesDe, recalculer } from "../src/moteur.mjs";
 import { liassesDe } from "../src/serie.mjs";
 import { gerants, lireCsv } from "../src/sources/amf.mjs";
 import * as bilans from "../src/sources/bilans.mjs";
 import { groupes } from "../src/sources/gleif.mjs";
+import { snappy } from "../src/sources/parquet.mjs";
 import { intitule, marches } from "../src/sources/marches.mjs";
 import { lireTout } from "../src/sources/opendatasoft.mjs";
 import { accentuer, versSociete } from "../src/sources/registre.mjs";
@@ -43,6 +45,11 @@ test("un fichier qui n'est pas un Parquet, ou un morceau coupé, s'arrête avec 
   const bon = morceaux("bilans.parquet"); routes = [[FICHIER, bon]]; const [bloc] = await bilans.blocs(FICHIER);
   routes = [[FICHIER, async (u, o) => new Response((await (await bon(u, o)).arrayBuffer()).slice(5), { status: 206 })]]; await assert.rejects(bilans.lireBloc(FICHIER, bloc, new Set(["300000007"])), /morceau incomplet/);
   routes = [[FICHIER, () => new Response("tout", { status: 200 })]]; await assert.rejects(bilans.lireBloc(FICHIER, bloc, new Set(["300000007"])), /morceau incomplet/, "un serveur qui renvoie tout le fichier n'est pas accepté");
+});
+// Une page « snappy » : sa taille une fois ouverte, puis des octets à recopier (littéral) et des retours en arrière (recul).
+test("une page abîmée s'arrête avec un message : jamais un octet inventé, jamais une boucle sans fin", () => {
+  const lire = (...o) => snappy(Buffer.from(o)).toString("latin1"), copier = (...o) => [(o.length - 1) << 2, ...o], A = 65, B = 66; assert.equal(lire(6, ...copier(A, B), 1, 2), "ABABAB"); assert.equal(lire(0), "");
+  for (const [quoi, o] of Object.entries({ "rien": [], "taille sans fin": [128, 128], "taille absurde": [255, 255, 255, 255, 255, 255, 127, 0, A], "littéral coupé": [10, 9 << 2, A, B], "littéral trop long": [1, ...copier(A, B)], "recul nul": [6, ...copier(A, B), 1, 0], "recul d'avant le début": [6, ...copier(A, B), 1, 3], "recul très loin": [6, ...copier(A, B), 1, 200], "copie trop longue": [3, ...copier(A, B), 1, 2], "recul coupé": [6, ...copier(A, B), 1], "recul de deux octets coupé": [6, ...copier(A, B), 14, 2], "recul de quatre octets coupé": [6, ...copier(A, B), 15, 2], "page trop courte": [6, ...copier(A, B)] })) assert.throws(() => lire(...o), /page abîmée/, quoi);
 });
 test("une adresse de fichier qui sort de data.gouv.fr est refusée", async () => { routes = [["api/2/datasets", json({ resource: { ...resource.resource, url: "https://ailleurs.example/x.parquet" } })]]; await assert.rejects(bilans.fichier(), /introuvable/); });
 
@@ -88,6 +95,21 @@ test("une source qui oublie soudain tout ne vide pas la base", async () => {
   routes = [["/records", json({ total_count: 0, results: [] })], ["decp", json({ metas: { default: { data_processed: "2026-12-14T16:16:31+00:00" } } })]]; assert.match((await lireMarches(b))[0], /incomplète/); assert.equal(b.valeur("SELECT count(*) FROM marche"), 50); assert.equal(b.source("marches").detail.version, null, "elle sera relue la nuit suivante");
 });
 
+test("un effectif que la source ne rend plus reste, avec son année ; un nouveau le remplace", async () => {
+  const b = baseEssai(1), vraie = SOURCES.travail, lu = () => ({ ...b.tous("SELECT annee, min, max FROM effectif_declare")[0] }); b.faire("UPDATE societe SET declare_index = 1"); let rendu = { annee: "2025", min: 50, max: 250 };
+  SOURCES.travail = { effectifDeclare: async () => rendu }; await lireEffectifs(b); rendu = null; await lireEffectifs(b); assert.deepEqual(lu(), { annee: "2025", min: 50, max: 250 }); rendu = { annee: "2026", min: 251, max: 999 }; await lireEffectifs(b); assert.deepEqual(lu(), rendu); SOURCES.travail = vraie;
+});
+test("un fichier des bilans amputé n'efface aucun bilan, et la nuit le dit", async () => {
+  const S = Array.from({ length: 50 }, (_, i) => String(100000000 + i)), b = base(...S), vrai = SOURCES.bilans, ligne = (siren, an, FL = 1000) => ({ siren, cloture: `${an}-12-31`, bilan: "C", confidentialite: "Public", lignes: { FL } }), bloc = { min: S[0], max: S.at(-1) }; let version = "v1", lignes = S.flatMap(s => [2022, 2023, 2024].map(an => ligne(s, an)));
+  SOURCES.bilans = { fichier: async () => ({ version, publie: "2027-02-10", url: "x" }), blocs: async () => (lignes ? [bloc] : []), lireBloc: async (_, __, voulus) => lignes.filter(l => voulus.has(l.siren)) }; const lire = async (v, l) => { version = v; lignes = l; return lireBilans(b, { minutes: 1 }); }, combien = () => b.valeur("SELECT count(*) FROM liasse");
+  try {
+    assert.deepEqual((await lire("v1", lignes)).erreurs, []); assert.equal(combien(), 150);
+    const vide = await lire("v2", null); assert.equal(combien(), 150, "aucune des sociétés n'est dans le fichier"); assert.match(vide.erreurs[0], /incomplet/); assert.match(b.source("bilans").erreur, /incomplet/);
+    const court = await lire("v3", S.map(s => ligne(s, 2025))); assert.equal(combien(), 200, "une seule année par société : elle s'ajoute aux anciennes"); assert.match(court.erreurs[0], /incomplet/);
+    const bon = await lire("v4", S.flatMap(s => [2023, 2024, 2025].map(an => ligne(s, an, 2000)))); assert.deepEqual(bon.erreurs, []); assert.equal(combien(), 150, "un fichier entier remplace, comme avant"); assert.equal(liassesDe(b, S[7])[0].lignes.FL, 2000);
+  } finally { SOURCES.bilans = vrai; }
+});
+
 /* ---------- Les marchés publics ---------- */
 const marche = (plus = {}) => ({ id: "M1", objet: "Maintenance du logiciel de paie", datenotification: "2026-02-01", datepublicationdonnees: "2026-02-10", montant: 90_000, dureemois: 48, acheteur_id: "21750001600019", titulaire_id_1: "11111111100012", titulaire_typeidentifiant_1: "SIRET", ...plus });
 test("marchés publics : doublons réunis, colonnes vides comprises, noms de personnes effacés", async () => {
@@ -95,6 +117,10 @@ test("marchés publics : doublons réunis, colonnes vides comprises, noms de per
   routes = [["/records", json({ total_count: L.length, results: L })]]; const R = await marches(["111111111", "222222222"]), de = n => R.filter(m => m.cle.endsWith(`/${n}`));
   assert.deepEqual(R.map(m => m.cle.split("/")[2]).sort(), ["M1", "M2", "M2", "M3"]); assert.equal(de("M1")[0].montant, 95_000, "la dernière publication gagne"); assert.ok(de("M2").every(m => m.a_plusieurs === 1 && m.montant === null && m.mois === null)); assert.equal(de("M3")[0].objet, "");
   assert.match(appels[0], /startswith\(titulaire_id_3,"222222222"\)/);
+});
+test("marchés publics : un objet qui cite quelqu'un se tait, un logiciel ou un lycée au même prénom reste", async () => {
+  const O = ["MALT- Camille Durandel (pilotage du projet)", "Conférence de Paul Durandel, journaliste", "Plateforme C.Durandel", "MAINTENANCE DU LOGICIEL MARCO", "Travaux au lycée Paul Durandel", "Logiciel SEDIT RH"], L = O.map((objet, i) => marche({ id: `P${i}`, objet })); routes = [["/records", json({ total_count: L.length, results: L })]];
+  assert.deepEqual((await marches(["111111111"])).map(m => m.objet), ["", "", "", ...O.slice(3)]);
 });
 test("marchés publics : l'objet se lit, sans les traces des logiciels", () => {
   for (const [avant, apres] of [["Renouvellement du contrat <br />", "Renouvellement du contrat"], ["ACQUISITION D&#8217;UN SYSTEME &amp; SUIVI", "ACQUISITION D’UN SYSTEME & SUIVI"], ["INX Banc spécialisé\\nEquipement scientifique\\r\\n", "Banc spécialisé Equipement scientifique"], ["Lot 1 - Service d¿alerte presse écrite@R2C5001", "Lot 1 - Service d’alerte presse écrite"], ["Maintenance <b>logicielle</b> , support", "Maintenance logicielle, support"], ["Prix < 40 000 € et délai > 3 mois", "Prix < 40 000 € et délai > 3 mois"], ["Certificats RGS** et R&D", "Certificats RGS** et R&D"],
@@ -124,6 +150,13 @@ test("registre : des sociétés, jamais des personnes", () => {
   const { societe, organes } = versSociete({ siren: "111111111", nom_complet: "ESSAI LOGICIEL (ESSAI)", activite_principale: "58.29C", nature_juridique: "5710", tranche_effectif_salarie: "21", annee_tranche_effectif_salarie: "2023", siege: { libelle_commune: "GRENOBLE" }, complements: { liste_idcc: ["1486", "9999", "abc", 44], egapro_renseignee: true },
     dirigeants: [{ type_dirigeant: "personne physique", nom: "DURAND", prenoms: "ALICE", qualite: "Président de SAS" }, { type_dirigeant: "personne morale", denomination: "ESSAI HOLDING", siren: "222222222", qualite: "Président de SAS" }, { type_dirigeant: "personne morale", denomination: "ISAI EXPANSION III", siren: "", qualite: "Membre du conseil de surveillance" }] });
   assert.deepEqual([societe.effectif, societe.effectif_annee, societe.conventions, societe.declare_index], ["21", "2023", '["1486","0044"]', 1]); assert.ok(!JSON.stringify([societe, organes]).toLowerCase().includes("durand")); assert.deepEqual(organes.map(o => [o.role, o.siren_organe]), [["president", "222222222"], ["conseil", null]]);
+});
+test("registre : une société au nom de quelqu'un garde son numéro, pas ce nom", () => {
+  const d = (denomination, siren, qualite = "Commissaire aux comptes titulaire") => ({ type_dirigeant: "personne morale", denomination, siren, qualite }), lire = (...dirigeants) => versSociete({ siren: "111111111", nom_complet: "ESSAI LOGICIEL", dirigeants }).organes.map(o => [o.nom, o.siren_organe, o.role]);
+  assert.deepEqual(lire(d("CABINET CAMILLE DURANDEL", "222222222"), d("CAMILLE DURANDEL & ASSOCIES", "333333333"), d("EURL DE COMMISSAIRES AUX COMPTES CAMILLE DURANDEL", "666666666"), d("CABINET CAMILLE DURANDEL SOCIETE D'EXPERTISE COMPTABLE", "777777777"), d("CAMILLE DURANDEL", "444444444", "Directeur Général"), d("SARL CAMILLE DURANDEL", "555555555", "Président de SAS")), [["Société 222222222", "222222222", "commissaire"], ["Société 333333333", "333333333", "commissaire"], ["Société 666666666", "666666666", "commissaire"], ["Société 777777777", "777777777", "commissaire"], ["Société 444444444", "444444444", "direction"], ["Société 555555555", "555555555", "president"]]);
+  assert.deepEqual(lire(d("CAMILLE PAUL DURANDEL MARTINET", ""), d("DE LA TOURNELLE CAMILLE", ""), d("CABINET CAMILLE DURANDEL", "")), [], "sans numéro, rien ne reste");
+  assert.deepEqual(lire(d("DURANDEL CONSEIL", "222222222"), d("EVA KZ", "333333333"), d("CAMILLE & LOLA", "444444444"), d("OMEGA AB", "")).map(o => o[0]), ["Durandel Conseil", "EVA KZ", "Camille & Lola", "Omega AB"]);
+  assert.ok(!/durandel/i.test(JSON.stringify(versSociete({ siren: "111111111", nom_complet: "ESSAI", dirigeants: [d("CABINET CAMILLE DURANDEL", "222222222")] }))), "ni dans la clé");
 });
 /* ---------- Les sociétés de gestion agréées ---------- */
 const TETE = "no_amf;entite_nom;forme_juridique;pays_siege;site_internet;telephone;siret;no_registre_national;lei;date_debut_autorisation;nature_autorisation;statut;libelle_type_activite;libelle_activite;libelle_sous_activite;date_de_publication";

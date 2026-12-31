@@ -16,10 +16,12 @@ export async function tranche(url, debut, fin) {
 }
 
 /* ---------- Les briques du format ---------- */
+// Un fichier abîmé ferait lire à côté, tourner sans fin, ou garder des octets que personne n'a écrits : tout ce qui sort des bornes s'arrête ici.
+const borner = sain => { if (!sain) throw new ErreurSource("Parquet : page abîmée"); };
 // « Thrift compact » : la table des matières et l'en-tête de chaque page.
 class Thrift {
   constructor(b, p = 0) { this.b = b; this.p = p; }
-  entier() { let r = 0, m = 1; for (;;) { const o = this.b[this.p++]; r += (o & 127) * m; if (o < 128) return r; m *= 128; } }
+  entier() { let r = 0, m = 1; for (;;) { borner(this.p < this.b.length); const o = this.b[this.p++]; r += (o & 127) * m; if (o < 128) return r; m *= 128; } }
   signe() { const n = this.entier(); return n % 2 ? -(n + 1) / 2 : n / 2; }
   octets() { const n = this.entier(), s = this.b.subarray(this.p, this.p + n); this.p += n; return s; }
   valeur(type) {
@@ -38,17 +40,19 @@ class Thrift {
 }
 export function snappy(e) {
   let p = 0, n = 0, m = 1, d = 0;
-  for (;;) { const o = e[p++]; n += (o & 127) * m; if (o < 128) break; m *= 128; }
+  for (;;) { borner(p < e.length); const o = e[p++]; n += (o & 127) * m; if (o < 128) break; m *= 128; }
+  borner(n <= 64 * e.length);                              // trois octets en recopient soixante-quatre, jamais plus
   const s = Buffer.allocUnsafe(n);
   while (p < e.length) {
     const o = e[p++], sorte = o & 3;
     let l, recul;
-    if (!sorte) { l = o >> 2; if (l >= 60) { const k = l - 59; l = 0; for (let i = 0; i < k; i++) l += e[p + i] * 2 ** (8 * i); p += k; } l++; e.copy(s, d, p, p + l); p += l; d += l; continue; }
+    if (!sorte) { l = o >> 2; if (l >= 60) { const k = l - 59; l = 0; for (let i = 0; i < k; i++) l += e[p + i] * 2 ** (8 * i); p += k; } l++; borner(p + l <= e.length && d + l <= n); e.copy(s, d, p, p + l); p += l; d += l; continue; }
     if (sorte === 1) { l = ((o >> 2) & 7) + 4; recul = ((o >> 5) << 8) | e[p++]; }
-    else { l = (o >> 2) + 1; if (sorte === 2) { recul = e[p] | (e[p + 1] << 8); p += 2; } else { recul = e.readUInt32LE(p); p += 4; } }
+    else { l = (o >> 2) + 1; if (sorte === 2) { recul = e[p] | (e[p + 1] << 8); p += 2; } else { borner(p + 4 <= e.length); recul = e.readUInt32LE(p); p += 4; } }
+    borner(p <= e.length && recul > 0 && recul <= d && d + l <= n);
     if (recul >= l) { s.copy(s, d, d - recul, d - recul + l); d += l; } else for (let i = 0; i < l; i++, d++) s[d] = s[d - recul];
   }
-  if (d !== n) throw new ErreurSource("Parquet : page abîmée");
+  borner(d === n);
   return s;
 }
 // Suites de petits nombres, répétés ou serrés bit à bit.
@@ -56,7 +60,7 @@ function suites(b, p, fin, bits, n) {
   const r = new Uint32Array(n), octets = (bits + 7) >> 3;
   for (let i = 0; i < n && p < fin;) {
     let h = 0, m = 1;
-    for (;;) { const x = b[p++]; h += (x & 127) * m; if (x < 128) break; m *= 128; }
+    for (;;) { borner(p < b.length); const x = b[p++]; h += (x & 127) * m; if (x < 128) break; m *= 128; }
     if (h & 1) { let a = 0, q = 0; for (let j = (h >> 1) * 8; j; j--) { while (q < bits) { a += b[p++] * 2 ** q; q += 8; } if (i < n) r[i++] = a % 2 ** bits; a = Math.floor(a / 2 ** bits); q -= bits; } }
     else { let v = 0; for (let j = 0; j < octets; j++) v += b[p++] * 2 ** (8 * j); for (let j = h >> 1; j && i < n; j--) r[i++] = v; }
   }

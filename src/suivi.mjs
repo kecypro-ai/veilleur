@@ -27,9 +27,10 @@ export const MOTIF = new Map(MOTIFS.map(m => [m.cle, m]));
 const PARUTION = 200;                                     // des comptes clos paraissent environ sept mois plus tard
 export function reperer(comptes, criteres, ecartee, aujourdhui) {
   const serie = serieComplete(comptes), c = criteresDe(criteres);
-  const [cle, voulu] = c.ebe_min ? ["ebe", c.ebe_min] : c.ebit_min ? ["ebit", c.ebit_min] : c.ca_min ? ["ca", c.ca_min] : ["ebe", 1e6];
   // un écart daté du passé se juge avec les comptes connus à cette date
-  const connus = ecartee >= aujourdhui ? serie : serie.filter(e => e.cloture <= ajouterJours(ecartee, -PARUTION)), der = connus.findLast(e => e[cle] != null) || null, valeur = der ? der[cle] : null;
+  const connus = ecartee >= aujourdhui ? serie : serie.filter(e => e.cloture <= ajouterJours(ecartee, -PARUTION)), dernier = k => connus.findLast(e => e[k] != null) || null;
+  // le premier minimum que la société n'atteint pas : c'est lui qui la rend trop petite
+  const minimums = [["ebe", c.ebe_min], ["ebit", c.ebit_min], ["ca", c.ca_min]].filter(([, v]) => v), [cle, voulu] = minimums.find(([k, v]) => dernier(k)?.[k] < v) || minimums[0] || ["ebe", 1e6], der = dernier(cle), valeur = der ? der[cle] : null;
   // déjà au-dessus du seuil de l'espace, et pourtant jugée trop petite : elle devra faire moitié mieux
   return { cle, seuil: valeur >= voulu ? Math.ceil((valeur * 1.5) / 1e5) * 1e5 : voulu, cloture: der?.cloture || connus.at(-1)?.cloture || null, valeur };
 }

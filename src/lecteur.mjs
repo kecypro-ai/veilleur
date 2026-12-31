@@ -88,23 +88,25 @@ const coutDe = u => { const l = u?.iterations?.length ? u.iterations : [u || {}]
 async function ecouter(flux, vivant) {
   const decodeur = new TextDecoder(), textes = new Map();
   let reste = "", usage = {}, arret = null, modele = "", fini = false;
-  for await (const m of flux) {
-    vivant();
-    reste += decodeur.decode(m, { stream: true });
-    const blocs = reste.split(/\r?\n\r?\n/); reste = blocs.pop();
-    for (const bloc of blocs) {
-      const donnee = bloc.split(/\r?\n/).filter(l => l.startsWith("data:")).map(l => l.slice(5).trimStart()).join("\n");
-      if (!donnee) continue;
-      const e = JSON.parse(donnee);
-      if (e.type === "message_start") { usage = { ...e.message?.usage }; modele = e.message?.model || ""; }
-      else if (e.type === "content_block_start" && e.content_block?.type === "text") textes.set(e.index, e.content_block.text || "");
-      else if (e.type === "content_block_delta" && e.delta?.type === "text_delta") textes.set(e.index, (textes.get(e.index) || "") + e.delta.text);
-      else if (e.type === "message_delta") { arret = e.delta?.stop_reason ?? arret; usage = { ...usage, ...e.usage }; }
-      else if (e.type === "message_stop") fini = true;
-      else if (e.type === "error") throw Object.assign(new Error(`${e.error?.type} ${e.error?.message}`), { cout: coutDe(usage) });
+  try {
+    for await (const m of flux) {
+      vivant();
+      reste += decodeur.decode(m, { stream: true });
+      const blocs = reste.split(/\r?\n\r?\n/); reste = blocs.pop();
+      for (const bloc of blocs) {
+        const donnee = bloc.split(/\r?\n/).filter(l => l.startsWith("data:")).map(l => l.slice(5).trimStart()).join("\n");
+        if (!donnee) continue;
+        const e = JSON.parse(donnee);
+        if (e.type === "message_start") { usage = { ...e.message?.usage }; modele = e.message?.model || ""; }
+        else if (e.type === "content_block_start" && e.content_block?.type === "text") textes.set(e.index, e.content_block.text || "");
+        else if (e.type === "content_block_delta" && e.delta?.type === "text_delta") textes.set(e.index, (textes.get(e.index) || "") + e.delta.text);
+        else if (e.type === "message_delta") { arret = e.delta?.stop_reason ?? arret; usage = { ...usage, ...e.usage }; }
+        else if (e.type === "message_stop") fini = true;
+        else if (e.type === "error") throw new Error(`${e.error?.type} ${e.error?.message}`);
+      }
     }
-  }
-  if (!fini) throw Object.assign(new Error("réponse coupée"), { cout: coutDe(usage) });
+    if (!fini) throw new Error("réponse coupée");
+  } catch (e) { e.cout = coutDe(usage); throw e; }         // coupée, muette ou illisible : ce que le service a déjà lu est facturé
   return { texte: [...textes.entries()].sort((a, b) => a[0] - b[0]).at(-1)?.[1] || "", arret, modele, cout: coutDe(usage) };
 }
 

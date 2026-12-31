@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { ajouterTemoins, baseEssai, brute, espaceEssai, numero, publier, temoin } from "./aide.mjs";
 import { creerUtilisateur } from "../src/acces.mjs";
 import { MODELES, MOUVEMENTS, VIDES } from "../src/criteres.mjs";
-import { ajouterJours, jourLocal } from "../src/outils.mjs";
+import { ajouterJours, instant, jourLocal } from "../src/outils.mjs";
 import { direCondition, direRetour } from "../src/phrases.mjs";
 import { retour } from "../src/retour.mjs";
-import { lundi, matin, revenues } from "../src/selection.mjs";
+import { exemplesPublics, lister, lundi, matin, revenues } from "../src/selection.mjs";
 import { annuler, changerEtape, ETAPES, MOTIFS, prevoir, reperer, retirer } from "../src/suivi.mjs";
 import { lignesLundi } from "../src/vues/lundi.mjs";
 
@@ -95,6 +95,11 @@ test("le seuil d'une société trop petite vient des critères de l'équipe", ()
   assert.deepEqual([de({ ebe_min: 4e6 }).cle, de({ ebe_min: 4e6 }).seuil], ["ebe", 4e6]); assert.deepEqual([de({ ca_min: 20e6 }).cle, de({ ca_min: 20e6 }).seuil], ["ca", 20e6]);
   assert.equal(de({ ebe_min: 1e6 }).seuil, 4.5e6, "déjà au-dessus du seuil : elle devra faire moitié mieux"); assert.equal(de({}).cle, "ebe");
 });
+test("trop petite : c'est le critère qui n'allait pas qui compte, pas toujours le premier", () => {
+  const comptes = (ca, ebe) => ({ exercices: [{ cloture: "2025-12-31", bilan: "C", ca, ebe, ebit: ebe, rn: ebe }], liasses: [], capitaux: [], finances: null }), de = (ca, ebe) => { const { cle, seuil, valeur } = reperer(comptes(ca, ebe), JSON.stringify({ ...VIDES, ebe_min: 1e6, ca_min: 5e6 }), AUJ, AUJ); return [cle, seuil, valeur]; };
+  assert.deepEqual(de(3.8e6, 1.1e6), ["ca", 5e6, 3.8e6], "l'EBE suffit, le CA non : elle revient à 5 M€ de CA, pas à un EBE inventé"); assert.deepEqual(de(8e6, 0.4e6), ["ebe", 1e6, 0.4e6]); assert.deepEqual(de(2e6, 0.4e6), ["ebe", 1e6, 0.4e6], "les deux manquent : le premier, comme avant");
+  assert.deepEqual(de(3.8e6, null), ["ca", 5e6, 3.8e6], "EBE inconnu : le CA, lui, est connu et trop petit"); assert.deepEqual(de(9e6, 3e6), ["ebe", 4.5e6, 3e6], "rien ne manque : moitié mieux, comme avant");
+});
 
 /* ---------- Les étapes ---------- */
 const ligne = (b, u, s = S) => b.un("SELECT * FROM suivi WHERE espace = ? AND siren = ?", u.espace, s);
@@ -137,4 +142,19 @@ test("la frise de « Ce matin » couvre la même période que la liste, même av
   const { matin } = await import("../src/selection.mjs"), { baseEssai: neuve, brute: b1, espaceEssai: esp, numero: n1, publier: pub } = await import("./aide.mjs"), { ajouterJours: plus, jourLocal: j } = await import("../src/outils.mjs");
   const x = neuve(1), u = esp(x), J = j(); x.faire("INSERT INTO jour VALUES (?,100,1,1,?,1)", plus(J, -5), new Date().toISOString()); pub(x, b1(n1(1), plus(J, -900), { capital: 100_000 }), b1(n1(1), plus(J, -47), { capital: 80_000 }));
   const m = matin(x, { ...u, criteres: JSON.stringify({ ...JSON.parse(u.criteres), metiers: ["logiciel"], mouvements: ["baisse"] }) }); assert.equal(m.fenetre, 90); assert.equal(m.dans.length, 1); assert.deepEqual(m.jours.map(d => [d.date, d.lues, d.pour]), [[plus(J, -47), null, 1], [plus(J, -5), 100, 0]]);
+});
+
+/* ---------- La liste et la page publique ---------- */
+// Une société qui a de quoi servir d'exemple : rentable, en hausse, et son capital vient de baisser.
+const belle = (b, siren, nom = "Alpha Test") => { b.faire("UPDATE societe SET nom = ? WHERE siren = ?", nom, siren); for (const [an, ca] of [[2024, 10e6], [2025, 12e6]]) b.faire("INSERT INTO exercice (siren, cloture, bilan, ca, ebe, ebit, rn) VALUES (?,?,'C',?,2e6,1.9e6,1e6)", siren, `${an}-12-31`, ca); publier(b, brute(siren, hier(900), { capital: 100_000, nom }), brute(siren, hier(5), { capital: 90_000, nom })); };
+test("« Voir les 2 » en montre deux : la liste de vos critères suit le vôtre sur les filiales", () => {
+  const b = baseEssai(2), u = espaceEssai(b); belle(b, S, "Alpha France"); belle(b, T); const voir = (sans_filiale, p) => { const criteres = JSON.stringify({ ...VIDES, ca_min: 1e6, sans_filiale }); return [matin(b, { ...u, criteres }).conformes, lister(b, { ...u, criteres }, new URLSearchParams(p)).lignes.length]; };
+  assert.deepEqual(voir(false, "criteres=1"), [2, 2]); assert.deepEqual(voir(true, "criteres=1"), [1, 1]);
+  assert.equal(voir(false, "")[1], 1, "sans ce filtre, la case « Montrer aussi les filiales probables » décide"); assert.equal(voir(true, "filiales=1")[1], 2);
+});
+test("la page publique ne montre jamais une société sur laquelle une équipe travaille", () => {
+  const b = baseEssai(1), { espace } = espaceEssai(b), montree = () => exemplesPublics(b).mouvement?.s.siren || null, J = instant(); belle(b, S); assert.equal(montree(), S);
+  const lignes = { suivi: { statut: "a_regarder", depuis: J, maj: J }, dossier: { contenu: "{}", ecrit: J, maj: J }, note: { auteur: "x", texte: "x", cree: J }, controle: { cle: "x", etat: "vu", le: J, par: "x" }, acte: { empreinte: "x", taille: 1, etat: "a_lire", contenu: "{}", par: "x", cree: J }, pile: { consigne: "{}", cree: J } };
+  for (const [table, l] of Object.entries(lignes)) { b.faire(`INSERT INTO ${table} (espace, siren, ${Object.keys(l).join(", ")}) VALUES (?, ?, ${Object.keys(l).map(() => "?").join(", ")})`, espace, S, ...Object.values(l)); assert.equal(montree(), null, table); b.faire(`DELETE FROM ${table}`); assert.equal(montree(), S, `${table} : plus rien`); }
+  b.faire("INSERT INTO societe (siren, nom, recherche, metier, origine, ajout) VALUES (?, 'Liée', 'LIEE', 'logiciel', 'essai', ?)", T, J); for (const [a, z] of [[S, T], [T, S]]) { b.faire("INSERT INTO lien VALUES (?,?,?,?)", espace, a, z, J); assert.equal(montree(), null, "liée"); b.faire("DELETE FROM lien"); }
 });

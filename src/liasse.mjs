@@ -17,7 +17,7 @@ const FORMES = {
     circulant: ["BL", "BN", "BP", "BR", "BT", "BV", "BX", "BZ", "CB", "CD", "CF", "CH"], totalCirculant: ["CJ"], actif: ["CO-1A"], passif: ["EE"],
     dettes: ["DS", "DT", "DU", "DV", "DW", "DX", "DY", "DZ", "EA", "EB"], totalDettes: ["EC"], ressources: ["DL", "DO", "DR", "EC", "ED"], lignesPropres: ["DA", "DB", "DC", "DD", "DE", "DF", "DG", "DH", "DI", "DJ", "DK"], totalPropres: ["DL"],
     produits: ["FL", "FM", "FN", "FO", "FP", "FQ"], totalProduits: ["FR"], charges: ["FS", "FT", "FU", "FV", "FW", "FX", "FY", "FZ", "GA", "GB", "GC", "GD", "GE"], totalCharges: ["GF"], exploitation: ["GG"],
-    capital: "DA", ca: ["FL"], netBilan: "DI", netResultat: "HN", propres: "DL", tresorerie: ["CF", "CD"], financieres: ["DS", "DT", "DU", "DV"], banques: ["DU"], obligations: ["DS", "DT"], divers: ["DV"], participatifs: "EI", autresDettes: "EA", interets: "GR", titres: ["CU"], prets: ["BB", "BF"], creances: ["BZ", "CA", "BZ-CA"], avance: "EB", apports: ["DA", "DB"], reglementees: ["DJ", "DK"], immobilisee: "FN", france: "FJ", export: "FK", salaires: ["FY", "FZ"], effectif: "YP",
+    capital: "DA", ca: ["FL"], netBilan: "DI", netResultat: "HN", propres: "DL", tresorerie: ["CF", "CD"], financieres: ["DS", "DT", "DU", "DV"], banques: ["DU"], obligations: ["DS", "DT"], divers: ["DV"], participatifs: "EI", autresDettes: "EA", interets: "GR", titres: ["CU"], prets: ["BB", "BF"], creances: ["BZ", "CA", "BZ-CA"], avance: "EB", apports: ["DA", "DB"], reglementees: ["DJ", "DK"], pertes: { CF: "CG", CD: "CE", CU: "CV", BB: "BC", BF: "BG" }, immobilisee: "FN", france: "FJ", export: "FK", salaires: ["FY", "FZ"], effectif: "YP",
     ebe: [["FL", "FM", "FN", "FO"], ["FS", "FT", "FU", "FV", "FW", "FX", "FY", "FZ"]],
   },
   // comptes d'un groupe : mêmes codes, avec un « N » pour les montants nets
@@ -48,6 +48,8 @@ export const detteDiverse = d => !!d && d.dettes > 0 && d.divers > 0.5 * d.dette
 const SANS_UNITE = new Set(["YP", "376"]), auBilan = k => /^[A-E1]/.test(k);
 const TROP_LOIN = 31.6;                 // un CA trente fois plus gros que tout le bilan : les deux ne sont pas dans la même unité
 const DELAI_ACTE = 150;                 // un capital décidé avant la clôture est souvent publié après
+// Le capital et la prime sont parfois seuls en milliers, dans un bilan en euros : les fonds propres ne tombent juste qu'en multipliant ces deux cases. Le reste ne doit pas l'être une deuxième fois.
+const capitalSeul = (lignes, F, u) => u > 1 && !!F.lignesPropres && Math.abs(F.lignesPropres.reduce((n, k) => n + (lignes[k] || 0) * (F.apports.includes(k) ? u : 1), 0) - lignes[F.propres]) <= u;
 // Le capital figure au bilan et dans les annonces légales : deux sources indépendantes. Si l'un vaut mille fois l'autre, la société a déposé en milliers.
 export function jugerUnite({ lignes, bilan, cloture }, capitaux) {
   const F = FORMES[bilan] || FORMES.C, DA = lignes[F.capital], avant = capitaux.findLast(c => c.date <= cloture), neutre = { ub: 1, ur: 1, sure: false, capital: null };
@@ -55,7 +57,7 @@ export function jugerUnite({ lignes, bilan, cloture }, capitaux) {
   const possibles = [avant, ...capitaux.filter(c => c.date > cloture && c.date <= ajouterJours(cloture, DELAI_ACTE))];
   for (const u of [1, 1e3, 1e6]) {
     const marge = u > 1 ? 0.6 * u : DA % 1000 === 0 && DA >= 1e5 ? 999 : 1.5, c = possibles.find(c => (u === 1 || c.capital >= 5 * u) && Math.abs(DA * u - c.capital) <= marge);
-    if (!c) continue;
+    if (!c || capitalSeul(lignes, F, u)) continue;
     const R = lignes[F.totalProduits[0]] || lignes[F.ca[0]] || 0, T = lignes[F.passif[0]] || 0, r = R > 0 && T > 0 ? R / T : 1;
     return { ub: u, ur: Math.max(1, r > TROP_LOIN * 1e3 ? u / 1e6 : r > TROP_LOIN ? u / 1e3 : u), sure: true, capital: { ok: true, montant: c.capital, ecart: DA * u - c.capital } };
   }
@@ -68,7 +70,10 @@ export function lireLiasse(brutes, forme, unites = {}) {
   const F = FORMES[forme] || FORMES.C, coupes = new Set(Object.keys(brutes).filter(k => Math.abs(brutes[k]) >= PLAFOND)), lignes = enEuros(brutes, unites);
   const v = k => (coupes.has(k) ? null : (lignes[k] ?? null)), un = ks => (ks ? v(ks[0]) : null);
   const sur = ks => ks.some(k => coupes.has(k)), somme = ks => (sur(ks) ? null : ks.reduce((n, k) => n + (lignes[k] || 0), 0)), les = ks => ks.map(k => lignes[k] || 0);
-  const controles = [], juste = {}, marge = MARGE * arrondi(les(F.sommes));
+  // ce qui reste, une fois retiré ce que la société compte déjà comme perdu : la case nette (« CD-CE »), qui manque quand tout est perdu. Les comptes d'un groupe sont déjà nets
+  const reste = ks => (sur(ks) ? null : ks.reduce((n, k) => { const p = F.pertes?.[k], brut = lignes[k] || 0; return n + (lignes[p] ? v(`${k}-${p}`) ?? Math.max(0, brut - Math.abs(lignes[p])) : brut); }, 0));
+  // un état en milliers à côté d'un état en euros : c'est le plus arrondi des deux qui fixe la marge
+  const controles = [], juste = {}, marge = MARGE * Math.max(unites.bilan || 1, unites.resultat || 1, arrondi(les(F.sommes)));
   const verifier = (cle, gauche, droite, tolere = marge) => {
     if (gauche == null || droite == null) return;
     juste[cle] = Math.abs(gauche - droite) <= tolere;
@@ -88,7 +93,7 @@ export function lireLiasse(brutes, forme, unites = {}) {
 
   const si = (ok, x) => (ok ? x ?? null : null);
   const solide = juste.equilibre !== false;                              // un bilan qui ne s'équilibre pas ne prouve rien
-  const tresorerie = si(solide && juste.circulant && F.tresorerie, F.tresorerie && somme(F.tresorerie)), dettes = si(solide && juste.dettes, somme(F.financieres));
+  const tresorerie = si(solide && juste.circulant && F.tresorerie, F.tresorerie && reste(F.tresorerie)), dettes = si(solide && juste.dettes, somme(F.financieres));
   const juste2 = (ks, t) => { const T = un(t), s = ks && somme(ks); return T != null && s != null && Math.abs(s - T) <= marge; };
   const produitsOk = juste2(F.produits, F.totalProduits), ca = F.ca.length === 1 ? v(F.ca[0]) : produitsOk ? somme(F.ca) : null;
   const caOk = F.export && ca > 0 && Math.abs((lignes[F.france] || 0) + (lignes[F.export] || 0) - ca) <= marge;
@@ -100,11 +105,13 @@ export function lireLiasse(brutes, forme, unites = {}) {
     export: caOk ? (lignes[F.export] || 0) / ca : null, salaires: F.salaires && ebeOk ? somme(F.salaires) : null, effectif: (F.effectif && v(F.effectif)) || null,
     tresorerie, dettes, nette: tresorerie != null && dettes != null ? tresorerie - dettes : null,
     // la case « divers » mélange prêts du groupe, comptes d'associés, emprunts participatifs, et parfois des emprunts mal rangés : on la montre à part, sans dire ce qu'on ne sait pas
-    banques: dettes != null && F.banques ? somme(F.banques) : null, obligations: dettes != null && F.obligations ? somme(F.obligations) : null, divers: dettes != null && F.divers ? somme(F.divers) : null, titres: si(solide && F.titres, F.titres && somme(F.titres)),
+    banques: dettes != null && F.banques ? somme(F.banques) : null, obligations: dettes != null && F.obligations ? somme(F.obligations) : null, divers: dettes != null && F.divers ? somme(F.divers) : null,
+    // les titres d'autres sociétés : ce qu'ils ont coûté, qui date un achat, puis ce qu'ils valent encore au bilan
+    titres: si(solide && F.titres, F.titres && somme(F.titres)), titres_nets: si(solide && F.titres, F.titres && reste(F.titres)),
     totalDettes: dettes != null ? un(F.totalDettes) : null, autresDettes: dettes != null && F.autresDettes ? v(F.autresDettes) || 0 : null,
     participatifs: dettes != null && F.participatifs ? Math.min(v(F.participatifs) || 0, somme(F.divers) || 0) : null, interets: F.interets ? v(F.interets) : null,
     // l'argent placé ou prêté à d'autres sociétés ; « autres créances » mélange la TVA, les avances et les comptes courants du groupe
-    prets: si(solide && F.prets, F.prets && somme(F.prets)), creances: si(solide && juste.circulant && F.creances, F.creances && (v(F.creances[2]) ?? (v(F.creances[0]) || 0) - (v(F.creances[1]) || 0))),
+    prets: si(solide && F.prets, F.prets && reste(F.prets)), creances: si(solide && juste.circulant && F.creances, F.creances && (v(F.creances[2]) ?? (v(F.creances[0]) || 0) - (v(F.creances[1]) || 0))),
     avance: si(solide && juste.dettes, lignes[F.avance] || 0), propres: si(solide && juste.passif !== false, F.propres && v(F.propres)), total: si(solide, passif),
     apports: si(solide && juste.passif !== false && juste.propres !== false && F.apports, F.apports && somme(F.apports)) || null, reglementees: si(solide && F.reglementees, F.reglementees && somme(F.reglementees)), flux: null,
   };
@@ -126,6 +133,8 @@ export function joindre(serie, liasses) {
     return e.illisible ? null : [l, u];
   });
   serie.forEach((e, i) => {
+    // une série de comptes de groupe : le bilan de la société seule, à la même date, a son unité à lui
+    const seule = e.consolide && par.get(`${e.cloture}/C`); if (seule) e.seule = { bilan: seule.ub || 1, resultat: seule.ur || 1 };
     e.detail = null;
     if (!avec[i]) return;
     const [l, unites] = avec[i], d = lireLiasse(l.lignes, l.bilan, unites);
@@ -158,7 +167,8 @@ function flux(avant, e) {
   const v = d.propres - a.propres - d.rn - (d.reglementees - a.reglementees);
   return Math.abs(v) >= Math.max(1e4, 0.02 * Math.abs(a.propres)) ? v : null;
 }
-export const unitesDe = serie => new Map(serie.filter(e => e.detail).map(e => [e.cloture, e.detail.unites]));
+// L'unité de chaque bilan complet de la société, jamais celle des comptes de son groupe.
+export const unitesDe = serie => new Map(serie.map(e => [e.cloture, e.detail?.forme === "C" ? e.detail.unites : e.seule]).filter(([, u]) => u));
 
 /* ---------- Tout le bilan, pour qui veut le reprendre dans son tableur ---------- */
 const net = (nom, brut, amort) => ({ nom, code: brut, valeur: l => (l[brut] == null ? null : l[brut] - (l[amort] || 0)) }), simple = (nom, code, gras) => ({ nom, code, gras, valeur: l => l[code] ?? null });

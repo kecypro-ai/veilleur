@@ -2,7 +2,7 @@
 import { DEBUT_HISTOIRE, MINUTES_BILANS, SEUIL_AUTRES, SEUIL_LOGICIEL } from "./config.mjs";
 import { BAISSE_MAX, BAISSE_MIN, deriver, synthetiser } from "./calculs.mjs";
 import { lireAnnonces } from "./lecture.mjs";
-import { sembleUnePersonne } from "./noms.mjs";
+import { citeUnePersonne, PERSONNE, PORTE_UNE_PERSONNE, sembleUnePersonne } from "./noms.mjs";
 import { CONTROLES, emballer, jugerUnite, lireLiasse } from "./liasse.mjs";
 import { sourcesComptes } from "./serie.mjs";
 import { METIERS, PAR_CLE, metier } from "./metiers.mjs";
@@ -54,8 +54,9 @@ export function enregistrerAnnonces(b, brutes, connues) {
 }
 
 // Remplace d'un coup tout ce qu'on sait d'un lot de sociétés. Une annonce déjà connue garde le jour où elle a été lue : relire ne la rend pas nouvelle.
+// Toute société a au moins une annonce. Si la source n'en rend aucune, ou moins de la moitié de celles qu'on a, elle en oublie : rien n'est effacé, et la société reste à relire.
 export function remplacerAnnonces(b, brutes, sirens) {
-  const t = instant(), ici = new Set(sirens), vues = new Set();
+  const t = instant(), ici = new Set(sirens), vues = new Set(), rendues = new Set(brutes.map(x => x.id));
   b.transaction(() => {
     for (const x of brutes.flatMap(lireAnnonces)) {
       if (!ici.has(x.siren)) continue;
@@ -63,8 +64,11 @@ export function remplacerAnnonces(b, brutes, sirens) {
       b.faire("INSERT INTO annonce (id, siren, date, famille, type, precedente, faits, lu) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET siren = excluded.siren, date = excluded.date, famille = excluded.famille, type = excluded.type, precedente = excluded.precedente, faits = excluded.faits",
         x.id, x.siren, x.date, x.famille, x.type, x.precedente, JSON.stringify(x.faits), t);
     }
-    if (brutes.length) for (const s of sirens) for (const a of b.tous("SELECT id FROM annonce WHERE siren = ?", s)) if (!vues.has(a.id)) b.faire("DELETE FROM annonce WHERE id = ?", a.id);
-    for (const s of sirens) b.faire("UPDATE societe SET histoire = ? WHERE siren = ?", jourLocal(), s);
+    for (const s of sirens) {
+      const l = b.tous("SELECT id FROM annonce WHERE siren = ?", s).map(a => a.id), absentes = new Set(l.filter(id => !rendues.has(id.replace(/~.*/, "")))), oublie = !l.length || absentes.size > l.length / 2;
+      for (const id of l) if (!vues.has(id) && !(oublie && absentes.has(id))) b.faire("DELETE FROM annonce WHERE id = ?", id);
+      if (!oublie) b.faire("UPDATE societe SET histoire = ? WHERE siren = ?", jourLocal(), s);
+    }
   });
 }
 
@@ -76,8 +80,8 @@ export function recalculer(b, siren, aujourdhui = jourLocal()) {
   if (!s) return 0;
   const annonces = b.tous("SELECT id, date, famille, type, precedente, faits FROM annonce WHERE siren = ?", siren).map(a => ({ ...a, faits: JSON.parse(a.faits) }));
   const { evenements, mouvements } = deriver(annonces);
-  const g = b.un("SELECT directe, ultime FROM groupe WHERE siren = ?", siren), mere = [g?.directe, g?.ultime].filter(Boolean).map(x => JSON.parse(x)).find(x => !x.raison) || null;
-  const x = synthetiser({ nom: s.nom, ...sourcesComptes(b, siren, evenements), evenements, mouvements, organes: organesDe(b, siren), mere, aujourdhui });
+  const g = b.un("SELECT directe, ultime FROM groupe WHERE siren = ?", siren), meres = [g?.directe, g?.ultime].filter(Boolean).map(x => JSON.parse(x)).filter(x => !x.raison), mere = meres[0] || null, francaise = !!mere && meres.every(x => x.pays === "FR");
+  const x = synthetiser({ nom: s.nom, ...sourcesComptes(b, siren, evenements), evenements, mouvements, organes: organesDe(b, siren), mere, francaise, aujourdhui });
   b.version++;
   return b.transaction(() => {
     const t = instant(), voulus = new Set(evenements.map(e => e.id));
@@ -189,7 +193,9 @@ const LES_CONTROLES = Object.keys(CONTROLES).join(" ");
 export async function lireBilans(b, { sirens, minutes = MINUTES_BILANS, recompter = false, dire = () => {}, battre = () => {} } = {}) {
   const f = await SOURCES.bilans.fichier(), fin = Date.now() + minutes * 60e3, erreurs = [], touchees = [];
   const lues = new Set(b.tous("SELECT siren FROM societe WHERE bilans = ?", f.version).map(x => x.siren)), aLire = (sirens || tousLesSirens(b)).filter(s => !lues.has(s));
+  let connues = 0, oubliees = 0;
   const finir = restants => {
+    if (amputee(connues, connues - oubliees)) erreurs.push("data.gouv.fr : fichier des bilans incomplet, les anciens bilans sont gardés");
     const avant = b.source("bilans")?.detail || {}, compte = !sirens && (touchees.length || recompter || avant.controles !== LES_CONTROLES) ? { ...controlerBilans(b), controles: LES_CONTROLES } : { bilans: avant.bilans, justes: avant.justes, capitaux: avant.capitaux, confirmes: avant.confirmes, controles: avant.controles };
     b.noterSource("bilans", { publie: f.publie, societes: b.valeur("SELECT count(DISTINCT siren) FROM liasse"), erreur: erreurs[0] || null, detail: { restants: sirens ? avant.restants ?? 0 : restants, ...compte } });
     return { touchees, restants, erreurs: [...new Set(erreurs)] };
@@ -197,8 +203,11 @@ export async function lireBilans(b, { sirens, minutes = MINUTES_BILANS, recompte
   if (!aLire.length || !(minutes > 0)) return finir(aLire.length);
   const travaux = (await SOURCES.bilans.blocs(f.url)).map(bloc => ({ bloc, qui: aLire.filter(s => s >= bloc.min && s <= bloc.max) })).filter(t => t.qui.length), reste = new Map(aLire.map(s => [s, { blocs: 0, lignes: [] }]));
   for (const t of travaux) for (const s of t.qui) reste.get(s).blocs++;
+  // un fichier qui rend moins de la moitié des bilans d'une société n'efface pas les autres : les siens s'y ajoutent
   const ranger = s => {
-    b.faire("DELETE FROM liasse WHERE siren = ?", s);
+    const connus = b.valeur("SELECT count(*) FROM liasse WHERE siren = ?", s), oublie = reste.get(s).lignes.length < connus / 2;
+    if (connus) connues++;
+    if (oublie) oubliees++; else b.faire("DELETE FROM liasse WHERE siren = ?", s);
     for (const l of reste.get(s).lignes) b.faire("INSERT INTO liasse VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET confidentialite = excluded.confidentialite, lignes = excluded.lignes", s, l.cloture, l.bilan, l.confidentialite, emballer(l.lignes));
     b.faire("UPDATE societe SET bilans = ? WHERE siren = ?", f.version, s);
     reste.delete(s); touchees.push(s);
@@ -253,7 +262,7 @@ export async function lireAcheteurs(b, { sirens, battre = () => {} } = {}) {
 export async function lireEffectifs(b, sirens) {
   const tout = !sirens, qui = b.tous("SELECT siren FROM societe WHERE declare_index = 1 ORDER BY siren").map(x => x.siren).filter(s => tout || sirens.includes(s)), erreurs = [];
   await enParallele(qui, 3, async s => {
-    try { const e = await SOURCES.travail.effectifDeclare(s); b.transaction(() => { b.faire("DELETE FROM effectif_declare WHERE siren = ?", s); if (e) b.faire("INSERT INTO effectif_declare VALUES (?,?,?,?)", s, e.annee, e.min, e.max); }); }
+    try { const e = await SOURCES.travail.effectifDeclare(s); if (e) b.faire("INSERT OR REPLACE INTO effectif_declare VALUES (?,?,?,?)", s, e.annee, e.min, e.max); }      // rien rendu : le dernier connu reste, avec son année
     catch (e) { erreurs.push(e.message); }
   });
   if (tout) b.noterSource("effectifs", { societes: b.valeur("SELECT count(*) FROM effectif_declare"), erreur: erreurs[0] || null });
@@ -273,7 +282,12 @@ export async function completer(b, sirens, { dire = () => {}, battre = () => {} 
 // Repart des annonces d'origine, quand la façon de les lire s'améliore. Interrompue, la prochaine nuit la termine.
 export async function relireTout(b, dire = () => {}) {
   b.transaction(() => { b.faire("UPDATE societe SET histoire = NULL"); b.faire("DELETE FROM tete");
-    for (const o of b.tous("SELECT rowid, nom FROM organe WHERE siren_organe IS NULL")) if (sembleUnePersonne(o.nom)) b.faire("DELETE FROM organe WHERE rowid = ?", o.rowid);
+    // le filtre des noms s'améliore : ce qui était déjà rangé y repasse aussi. Un numéro suffit à suivre une société qui porte le nom de quelqu'un
+    for (const o of b.tous("SELECT rowid, nom, siren_organe FROM organe")) if (PORTE_UNE_PERSONNE(o.nom) || (!o.siren_organe && sembleUnePersonne(o.nom))) {
+      if (o.siren_organe) b.faire("UPDATE OR REPLACE organe SET nom = ?, cle = ? WHERE rowid = ?", `Société ${o.siren_organe}`, o.siren_organe, o.rowid);
+      else b.faire("DELETE FROM organe WHERE rowid = ?", o.rowid);
+    }
+    for (const m of b.tous("SELECT cle, objet FROM marche")) if (PERSONNE.test(m.objet) || citeUnePersonne(m.objet, false)) b.faire("UPDATE marche SET objet = '' WHERE cle = ?", m.cle);
     for (const [table, cle] of [["societe", "siren"], ["organe", "rowid"]]) for (const x of b.tous(`SELECT ${cle} AS cle, nom FROM ${table}`)) { const n = rendreSigles(x.nom); if (n !== x.nom) b.faire(`UPDATE ${table} SET nom = ? WHERE ${cle} = ?`, n, x.cle); }
     for (const x of b.tous("SELECT siren, ville FROM societe WHERE ville IS NOT NULL")) { const v = casseVille(x.ville); if (v !== x.ville) b.faire("UPDATE societe SET ville = ? WHERE siren = ?", v, x.siren); } });
   const sirens = b.tous("SELECT siren FROM societe ORDER BY siren").map(x => x.siren);

@@ -35,7 +35,7 @@ export function lireOperation(a, siren) {
   const vend = vendeurs.some(p => numero(p) === siren) && !ici, enFace = (vend ? acheteurs : vendeurs).filter(p => numero(p) !== siren), p = enFace[0];
   const fonds = liste(json(a.listeetablissements)?.etablissement), origine = fonds.map(f => f?.origineFonds).filter(Boolean).join(" ; ");
   const activite = texteSansPersonne(fonds.map(f => f?.activite).find(Boolean));
-  const nom = p?.denomination ? nomPropre(p.denomination, p.typePersonne === "pm") : null, S = numero(p);
+  const nom = p?.denomination && p.typePersonne !== "pp" ? nomPropre(p.denomination, p.typePersonne === "pm") : null, S = numero(p);      // « pp » : l'annonce dit elle-même que c'est quelqu'un
   return {
     categorie, achat: true, role: vend ? "vend" : "achete", autre: p ? { nom, siren: sirenValide(S) ? S : null, ...(p.typePersonne === "pp" || (!nom && p.nom) ? { personne: true } : {}) } : null,
     prix: lireMontant(origine) ?? lireMontant(texte), apport: /^apport/i.test(categorie) || /\bapport\b/i.test(origine), activite: activite ? raccourcir(activite) : null,

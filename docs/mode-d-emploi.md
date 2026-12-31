@@ -102,6 +102,6 @@ Facultatifs, dans un fichier `.env` à la racine. La liste complète est dans `s
 Tout est dans `data\veilleur.sqlite`. Une copie est faite chaque nuit dans `data\sauvegardes`, sept sont gardées. Pour revenir en arrière : fermer Veilleur, puis remplacer `veilleur.sqlite` par une copie, sous ce nom.
 
 ## Les essais
-`npm test` lance 224 essais, en une minute environ. Aucun n'ouvre la vraie base ni n'appelle internet. Ils s'appuient sur de petits extraits de données publiques, rangés dans `tests/fixtures`, et sur des sociétés inventées.
+`npm test` lance 264 essais, en une minute environ. Aucun n'ouvre la vraie base ni n'appelle internet. Ils s'appuient sur de petits extraits de données publiques, rangés dans `tests/fixtures`, et sur des sociétés inventées.
 
 Ces extraits viennent du [BODACC](https://www.data.gouv.fr/datasets/bodacc) (DILA), des [ratios financiers INPI et BCE](https://data.economie.gouv.fr/explore/dataset/ratios_inpi_bce/) (DGE), des [données financières détaillées](https://www.data.gouv.fr/datasets/donnees-financieres-detaillees-des-entreprises-format-parquet) (Signaux Faibles) et de la [base Sirene](https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret) (Insee), tous sous Licence Ouverte. Ils datent des 25, 26 et 30 décembre 2026. Aucun nom de personne n'y figure.

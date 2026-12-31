@@ -34,18 +34,19 @@ export const direPanne = t => PHRASES.find(([r]) => r.test(t))?.[1] || "Claude n
 // Rend { lu, modele }, ou une erreur dont `message` se lit et `detail` va au journal.
 export function lireParClaude({ corps, consigne, demande, schema, duree }) {
   const [prog, avant] = programme(), vide = fs.mkdtempSync(path.join(os.tmpdir(), "veilleur-lecture-")), rate = (message, detail) => Object.assign(new Error(message), { detail: String(detail || "").replace(/\s+/g, " ").slice(0, 200) });
+  const ranger = () => { try { fs.rmSync(vide, { recursive: true, force: true }); } catch { /* un dossier vide en trop ne gêne personne */ } }, muet = e => rate("Claude ne démarre pas sur cet ordinateur. Remplissez le tableau à la main.", e.code || e.message);
   const args = [...avant, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--model", LECTEUR.modele, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--permission-mode", "dontAsk", "--no-session-persistence", "--system-prompt", consigne, "--json-schema", JSON.stringify(schema)];
   return new Promise((ok, non) => {
-    const p = spawn(prog, args, { cwd: vide, env: environnement(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true }), lignes = []; let reste = "", taille = 0, erreur = "", tard = false, modele = "", fin = null;
+    let p; try { p = spawn(prog, args, { cwd: vide, env: environnement(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true }); } catch (e) { ranger(); return non(muet(e)); }      // un programme abîmé échoue ici, sans passer par « close »
+    let reste = "", taille = 0, erreur = "", tard = false, modele = "", fin = null;
     const lire = l => { let m; try { m = JSON.parse(l); } catch { return; } if (m.type === "system" && m.subtype === "init") modele = m.model || ""; else if (m.type === "result") fin = m; };
     const horloge = setTimeout(() => { tard = true; p.kill(); }, duree);
     p.stdout.setEncoding("utf8").on("data", d => { taille += d.length; if (taille > MAX_SORTIE) return p.kill(); reste += d; const L = reste.split("\n"); reste = L.pop(); L.forEach(lire); });
     p.stderr.setEncoding("utf8").on("data", d => { if (erreur.length < 2000) erreur += d; });
     p.stdin.on("error", () => { /* il s'est arrêté avant d'avoir tout reçu : son code de sortie dira pourquoi */ });
-    p.on("error", e => { clearTimeout(horloge); non(rate("Claude ne démarre pas sur cet ordinateur. Remplissez le tableau à la main.", e.code || e.message)); });
+    p.on("error", e => { clearTimeout(horloge); non(muet(e)); });
     p.on("close", code => {
-      clearTimeout(horloge); lire(reste);
-      try { fs.rmSync(vide, { recursive: true, force: true }); } catch { /* un dossier vide en trop ne gêne personne */ }
+      clearTimeout(horloge); lire(reste); ranger();
       if (tard) return non(rate("La lecture a pris trop de temps. Réessayez, ou remplissez le tableau à la main.", "délai dépassé"));
       if (!fin || fin.is_error) { const t = `${fin?.result || ""} ${erreur}`.trim(); return non(rate(direPanne(t), t || `arrêt ${code}`)); }
       if (fin.stop_reason === "refusal") return non(rate("Le service a refusé de lire ce document. Remplissez le tableau à la main.", "refus"));

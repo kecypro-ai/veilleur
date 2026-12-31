@@ -53,6 +53,8 @@ test("un vendeur qui est une personne : l'activité et le prix, jamais le nom", 
     listeprecedentproprietaire: { personne: { typePersonne: "pp", nom: "DUBOIS", prenom: "Camille", nomUsage: "DUBOIS" } }, listeetablissements: { etablissement: { origineFonds: "Fonds acquis par achat au prix stipulé de 40 000 euros", activite: "Vente de logiciels" } }, acte: { vente: { categorieVente: "Achat d'un fonds par une personne morale" } } };
   const L = lireAnnonces(a); assert.equal(L.length, 1); assert.equal(L[0].faits.acte.role, "achete"); assert.equal(L[0].faits.acte.prix, 40_000);
   assert.ok(!/DUBOIS|Camille/i.test(JSON.stringify(L)), JSON.stringify(L));
+  // « pp » : personne physique. L'annonce le dit, aucune liste de prénoms n'est nécessaire.
+  const [b] = lireAnnonces({ ...a, listeprecedentproprietaire: { personne: { typePersonne: "pp", denomination: "BOZKIRAN TUNCAYHAN" } } }); assert.deepEqual(b.faits.acte.autre, { nom: null, siren: null, personne: true });
 });
 test("un nom de personne n'est jamais pris pour un nom de société", () => {
   for (const n of ["DUPONT Jean", "Jean Dupont", "SARL Jean Dupont", "MARTIN Sophie Anne", "M. Paul Durand"]) { assert.equal(nomDeSociete(n), null, n); assert.equal(nomDePartie(n), null, n); }

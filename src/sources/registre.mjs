@@ -3,7 +3,7 @@ import { demander } from "./http.mjs";
 import { attendre, casse, casseVille, couperNom } from "../outils.mjs";
 import { metier } from "../metiers.mjs";
 import { roleDe } from "../lecture.mjs";
-import { sembleUnePersonne } from "../noms.mjs";
+import { PORTE_UNE_PERSONNE, sembleUnePersonne } from "../noms.mjs";
 import { cleSociete } from "../calculs.mjs";
 const BASE = "https://recherche-entreprises.api.gouv.fr/search";
 
@@ -27,11 +27,13 @@ export function versSociete(x) {
   const organes = new Map();
   for (const d of x.dirigeants || []) {
     if (d.type_dirigeant !== "personne morale" || !d.denomination) continue;
-    const role = roleDe(d.qualite || "");
+    const role = roleDe(d.qualite || ""), numero = /^\d{9}$/.test(d.siren || "") ? d.siren : null;
     if (role === "suppleant") continue;
-    if (!/^\d{9}$/.test(d.siren || "") && sembleUnePersonne(d.denomination)) continue;
-    const cle = cleSociete(d.denomination) || majuscules(d.denomination);
-    organes.set(`${cle}/${role}`, { cle, nom: casse(d.denomination), siren_organe: /^\d{9}$/.test(d.siren || "") ? d.siren : null, qualite: d.qualite || "", role });
+    // « SELARL JEAN DUPONT », ou un commissaire aux comptes à son compte : ce nom est celui de quelqu'un. Un numéro suffit à suivre la société ; sans numéro, rien n'est gardé.
+    const tu = PORTE_UNE_PERSONNE(d.denomination) || (!numero && sembleUnePersonne(d.denomination));
+    if (tu && !numero) continue;
+    const nom = tu ? `Société ${numero}` : d.denomination, cle = cleSociete(nom) || majuscules(nom);
+    organes.set(`${cle}/${role}`, { cle, nom: casse(nom), siren_organe: numero, qualite: d.qualite || "", role });
   }
   return {
     societe: {

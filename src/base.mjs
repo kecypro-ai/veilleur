@@ -3,6 +3,7 @@
 //  - les espaces des clients (critères, suivis, notes, dossiers), toujours filtrés par espace.
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { DatabaseSync, backup } from "node:sqlite";
 import { DONNEES } from "./config.mjs";
 import { instant } from "./outils.mjs";
@@ -167,6 +168,7 @@ CREATE INDEX evenement_tete_siren ON evenement_tete(siren, date);
 CREATE INDEX organe_tete ON organe(siren_organe);
 `];
 
+export class PlacePrise extends Error {}
 export class Base {
   constructor(chemin) {
     if (chemin !== ":memory:") fs.mkdirSync(path.dirname(chemin), { recursive: true });
@@ -212,24 +214,30 @@ export class Base {
     if (programme) try { process.kill(+programme, 0); } catch (e) { return e.code === "EPERM"; }
     return true;
   }
-  tenir() { this.noter("verrou", `${instant()} ${process.pid}`); }
+  // Un lecteur endormi plus de 40 minutes a pu perdre sa place : à son réveil il s'arrête, et ne touche pas au verrou de l'autre.
+  tenir() { if (!this.faire("UPDATE etat SET valeur = ? WHERE cle = 'verrou' AND valeur LIKE ?", `${instant()} ${this.marque}`, `% ${this.marque}`).changes) throw new PlacePrise("une autre lecture a pris la place"); }
   verrouiller() {
     return this.transaction(() => {
       if (this.enLecture()) return false;
-      this.tenir();
+      this.marque = `${process.pid} ${randomUUID()}`; this.noter("verrou", `${instant()} ${this.marque}`);
       this.faire("UPDATE nuit SET etat = 'interrompue' WHERE etat = 'en cours'");   // celle qui n'a pas pu finir
       return true;
     });
   }
-  liberer() { this.faire("DELETE FROM etat WHERE cle = 'verrou'"); }
+  liberer() { this.faire("DELETE FROM etat WHERE cle = 'verrou' AND valeur LIKE ?", `% ${this.marque}`); }
+  // La copie s'écrit à côté et ne prend le nom du jour qu'une fois entière : arrêtée au milieu, elle ne remplace rien.
   async sauvegarder(garder = 7) {
-    const dossier = path.join(path.dirname(this.chemin), "sauvegardes");
+    const dossier = path.join(path.dirname(this.chemin), "sauvegardes"), fichier = path.join(dossier, `veilleur-${instant().slice(0, 10)}.sqlite`), enCours = path.join(dossier, "en-cours.sqlite");
+    // les fichiers d'à côté aussi : SQLite appliquerait à la nouvelle copie ce qu'une ancienne a laissé
+    const effacer = (f, ...suites) => { for (const x of suites) fs.rmSync(f + x, { force: true }); }, RESTES = ["-journal", "-wal", "-shm"];
     fs.mkdirSync(dossier, { recursive: true });
-    const fichier = path.join(dossier, `veilleur-${instant().slice(0, 10)}.sqlite`);
-    await backup(this.db, fichier);
+    effacer(enCours, "", ...RESTES);
+    await backup(this.db, enCours);
     // un acte déposé n'est là que le temps d'être relu : la copie part sans son PDF
-    const copie = new DatabaseSync(fichier);
+    const copie = new DatabaseSync(enCours);
     try { if (copie.prepare("SELECT 1 FROM acte_pdf LIMIT 1").get()) copie.exec("DELETE FROM acte_pdf; VACUUM"); } finally { copie.close(); }
+    effacer(fichier, ...RESTES);
+    fs.renameSync(enCours, fichier);
     const vieux = fs.readdirSync(dossier).filter(f => /^veilleur-\d{4}-\d\d-\d\d\.sqlite$/.test(f)).sort().slice(0, -garder);
     for (const f of vieux) fs.unlinkSync(path.join(dossier, f));
     return fichier;

@@ -96,7 +96,7 @@ function lireLigne(l, tus) {
   const nom = court(l.nom, 90), actions = LIRE.entier(l.actions), page = LIRE.page(l.page), m = PLUSIEURS.exec(nom || "");
   if (m || (l.qui === "personnes" && !nom)) { const n = m?.[1] ? Number(m[1]) : LIRE.entier(l.combien); return m || n || actions ? { qui: "personnes", combien: n && n <= 9999 ? n : null, actions, page } : null; }
   if (!nom) return actions ? { qui: "inconnu", actions, page } : null;
-  const garde = l.qui === "personnes" ? null : nomDePartie(nom, true);
+  const garde = l.qui === "personnes" ? null : nomDePartie(nom);            // ni l'IA ni une saisie ne prouvent que c'est une société
   if (garde) return { qui: "societe", nom: garde, actions, page };
   tus.n++; return { qui: "personnes", combien: LIRE.entier(l.combien) || 1, actions, page };
 }
@@ -104,7 +104,7 @@ function lireLigne(l, tus) {
 function lireDetenteur(l, tus) {
   const nom = court(l?.nom, 90), num = String(l?.siren ?? "").replace(/\D/g, ""), siren = sirenValide(num) ? num : null;
   if (!nom && !siren) return null;
-  const garde = nom && nomDePartie(nom, true); if (nom && !garde) { tus.n++; return null; }
+  const garde = nom && nomDePartie(nom, !!siren); if (nom && !garde) { tus.n++; return null; }      // un numéro SIREN bien formé, lui, le prouve
   return { nom: garde || `Société ${siren}`, siren, actions: LIRE.entier(l.actions), part: LIRE.pourcent(l.part) };
 }
 function lireActionnaires(x, cloture, tus) {
@@ -236,7 +236,7 @@ export const exact = n => (Number.isInteger(n) ? entier(n) : FIN.format(n));    
 const eur = n => `${exact(n)}\u00a0€`, rond = x => euros(Math.round(x * 100) / 100), CENTIME = 0.011, A_PEU_PRES = 0.0005;
 // Dans un même acte, les comptes tombent au centime. Un écart minuscule vient d'une valeur nominale arrondie, ou d'un chiffre mal lu : on le montre sans trancher.
 const comparer = (a, b, debut, juste, faux) => { const d = Math.abs(a - b); return d <= CENTIME ? oui(`${debut}, ${juste}.`) : d <= A_PEU_PRES * Math.abs(b) ? inconnu(`${debut}, ${juste}, à ${rond(d)} près : un arrondi, ou un chiffre mal lu.`) : non(`${debut}, ${faux}.`); };
-// Un prix écrit au centime est arrondi d'un demi-centime au plus, et l'erreur se multiplie par le nombre d'actions.
+// Un prix écrit au centime est arrondi d'un demi-centime au plus, et l'erreur se multiplie par le nombre d'actions. L'écart se dit : sur dix millions d'actions, il ferait 50 000 €.
 const arrondi = x => 0.5 * 10 ** -Math.max(2, (String(x).split(".")[1] || "").length);
 const actionsDe = o => pluriel(o.actions, "action"), somme = l => l.reduce((s, x) => s + x, 0);
 
@@ -247,7 +247,10 @@ function relireOperation(o, pages) {
   else if (sens && delta != null && o.actions && o.nominal) {
     l.push(comparer(o.actions * o.nominal, Math.abs(delta), `${actionsDe(o)} de ${eur(o.nominal)} font ${rond(o.actions * o.nominal)}`, "l'écart entre les deux capitaux", `alors que le capital change de ${rond(Math.abs(delta))}`));
   } else if (sens && o.sens !== "incorporation") l.push(inconnu("Le capital avant et après, la valeur nominale ou le nombre d'actions manque : leur accord n'est pas vérifiable."));
-  if (o.actions && o.prix && o.montant) { const t = `${actionsDe(o)} à ${eur(o.prix)} font ${rond(o.actions * o.prix)}`; l.push(Math.abs(o.actions * o.prix - o.montant) <= 1 + o.actions * arrondi(o.prix) ? oui(`${t}, le montant écrit.`) : non(`${t}, alors que l'acte dit ${euros(o.montant)}.`)); }
+  if (o.actions && o.prix && o.montant) {
+    const t = `${actionsDe(o)} à ${eur(o.prix)} font ${rond(o.actions * o.prix)}`, d = Math.abs(o.actions * o.prix - o.montant), possible = d <= 1 + o.actions * arrondi(o.prix) && d <= 0.01 * o.montant;
+    l.push(d <= 1 ? oui(`${t}, le montant écrit.`) : possible ? inconnu(`${t}, le montant écrit, à ${rond(d)} près : un arrondi, ou un chiffre mal lu.`) : non(`${t}, alors que l'acte dit ${euros(o.montant)}.`));
+  }
   if (o.total && o.nominal && o.capital_apres) l.push(comparer(o.total * o.nominal, o.capital_apres, `${pluriel(o.total, "action")} de ${eur(o.nominal)} font ${rond(o.total * o.nominal)}`, "le capital après", `alors que le capital après est de ${euros(o.capital_apres)}`));
   if (o.lignes.length && o.actions) {
     const n = somme(o.lignes.map(x => x.actions || 0));
@@ -278,7 +281,8 @@ function relireAilleurs(contenu, f, depot) {
   }
   const payees = O.filter(o => o.sens === "souscription"), argent = payees.length && payees.every(o => montantDe(o)) ? somme(payees.map(montantDe)) : null;
   if (argent) {
-    const e = f.s.entrees.filter(x => autour(x.date)).sort((x, y) => Math.abs((x.argent || 0) - argent) - Math.abs((y.argent || 0) - argent))[0];
+    // l'entrée que raconte cet acte se reconnaît à son capital ; sinon, la plus proche en montant
+    const proches = f.s.entrees.filter(x => autour(x.date)), sienne = fin && hausseDe(fin, f), e = proches.includes(sienne) ? sienne : proches.sort((x, y) => Math.abs((x.argent || 0) - argent) - Math.abs((y.argent || 0) - argent))[0];
     if (e?.argent) l.push(Math.abs(e.argent / argent - 1) <= ACCORD ? oui(`Le bilan suivant montre ${montant(e.argent)} entrés, l'acte ${montant(argent)} : ça colle.`) : non(`Le bilan suivant montre ${montant(e.argent)} entrés, l'acte ${montant(argent)}.`));
     else l.push(inconnu(`L'argent entré n'a pas pu être comparé au bilan. ${e ? SANS_PRIX[e.raison] || "" : "Aucune hausse du capital d'au moins 3 % autour de cette date."}`.trim()));
   }
@@ -365,10 +369,12 @@ export function tirer(o, fin = o) {
 // La hausse de capital que Veilleur supposait, et que cette opération raconte : le même capital à l'arrivée.
 const hausseDe = (o, f) => (o.capital_apres == null ? null : f.s.entrees.find(e => { const v = f.evenements.find(x => x.annonce === e.annonce && x.detail?.apres != null); return v && Math.abs(v.detail.apres - o.capital_apres) < 1; }) || null);
 const suiteDuJour = (O, i) => { const l = [O[i]]; for (let j = i + 1; j < O.length && O[i].date && O[j].date === O[i].date && PAR_SENS.get(O[i].sens).sens === 1 && PAR_SENS.get(O[j].sens).sens === 1 && O[j].capital_avant != null && l.at(-1).capital_apres != null && Math.abs(O[j].capital_avant - l.at(-1).capital_apres) <= CENTIME; j++) l.push(O[j]); return l; };
+// Des actions gratuites, créées le même jour avec des réserves, partagent la société sans rien y ajouter : le prix payé juste avant elles se multiplie par les actions d'avant.
+const avantGratuites = L => { const i = L.findIndex((o, k) => k && o.sens === "incorporation" && (o.actions || enTout(o) > enTout(L[k - 1]))); return i < 0 ? L.at(-1) : L[i - 1]; };
 // L'annonce légale de cette baisse du capital, quand l'acte raconte le rachat : même capital à l'arrivée, quelques mois au plus après.
 const baisseDe = (o, f, jour) => (o.sens !== "rachat" || o.capital_apres == null ? null : f.evenements.find(e => e.nature === "capital_baisse" && !e.liee && Math.abs(e.detail.apres - o.capital_apres) < 1 && (!jour || (e.date >= ajouterJours(jour, -AVANT) && e.date <= ajouterJours(jour, APRES)))) || null);
 export const appris = (acte, f = null) => acte.contenu.operations.map((o, i, O) => {
-  const jours = suiteDuJour(O, i), x = tirer(o, jours.at(-1)), sur = !jours.some(p => relireOperation(p, acte.pages).some(c => c.etat === "non")), jour = o.date || acte.depot;
+  const jours = suiteDuJour(O, i), x = tirer(o, avantGratuites(jours)), sur = !jours.some(p => relireOperation(p, acte.pages).some(c => c.etat === "non")), jour = o.date || acte.depot;
   return { ...x, valeur: sur ? x.valeur : null, ...(sur ? {} : { valeur_avant: null }), hausse: f && hausseDe(jours.at(-1), f), baisse: f && baisseDe(o, f, jour), acte: acte.id, jour };
 });
 // Toutes les opérations des actes validés, la plus récente d'abord ; dans un même acte, l'ordre de l'acte.

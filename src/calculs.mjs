@@ -3,7 +3,7 @@ import { comparables } from "./exercices.mjs";
 import { detteDiverse } from "./liasse.mjs";
 import { groupeDe, serieComplete } from "./serie.mjs";
 import { entreesAuCapital, preuveDe } from "./prix.mjs";
-import { ecartJours, ecartAnnees, ajouterJours } from "./outils.mjs";
+import { ecartJours, ecartAnnees, ajouterJours, jourValide } from "./outils.mjs";
 
 export const HAUSSE_MIN = 0.03, HAUSSE_MAX = 0.80;     // une hausse de capital de cette taille ressemble à l'entrée d'un investisseur
 export const BAISSE_MIN = 0.01, BAISSE_MAX = 0.60, BRUIT = 0.005;   // au-delà de 60 %, la société efface ses pertes ou rend du capital : ce n'est plus un rachat
@@ -31,8 +31,9 @@ export const POIDS = {
   comptes: 1, capital_croise: 1, commissaire: 1, direction: 1, nom: 1, siege: 1,
 };
 
-const OUVERTURE = /ouverture|redressement judiciaire|liquidation judiciaire|sauvegarde/i;
-const FIN = /cl[ôo]ture|fin de la proc|infirm|extinction|homologation|ach[èe]vement/i;
+// Ce que fait un jugement, d'après son titre. « Modifiant le plan de sauvegarde », « liste des créances nées après le jugement d'ouverture » : des étapes, elles n'ouvrent rien et ne finissent rien. Un accord de conciliation non plus.
+const OUVERTURE = /ouverture|redressement judiciaire|liquidation judiciaire|sauvegarde/i, ETAPE = /cr[ée]ances|(?:arr[êe]tant|modifiant) (?:le|un) plan/i, PLAN = /^jugement (?:de|arr[êe]tant le) plan/i;
+const FIN = /cl[ôo]ture|fin (?:de|[àa]) la proc|infirm|r[ée]tractation|extinction|ach[èe]vement/i, SANS_ACTIF = /insuffisance d.actif/i;
 
 /* ---------- Les annonces d'une société → ses mouvements ---------- */
 export function deriver(annonces) {
@@ -57,8 +58,10 @@ export function deriver(annonces) {
     if (j?.date === a.date) j.montants.push([a, a.faits.capital]); else jours.push({ date: a.date, montants: [[a, a.faits.capital]] });
   }
   const fin = j => j.montants.at(-1)[1];
-  // Un montant absurde aussitôt suivi d'un retour à l'ancien est une faute de frappe de l'annonce.
-  jours = jours.filter((j, i) => { const a = jours[i - 1], b = jours[i + 1]; return !(a && b && Math.abs(fin(b) / fin(a) - 1) < 0.001 && (fin(j) / fin(a) > 4 || fin(j) / fin(a) < 0.25)); });
+  // Un montant absurde aussitôt suivi d'un retour à l'ancien est une faute de frappe de l'annonce. Sauf si elle annonce elle-même un changement de capital : effacer des pertes puis remettre l'argent est un vrai aller et retour.
+  // Une virgule mal placée reste une faute : « 12 345,67 » pour « 12 345 670 ».
+  const chiffres = j => String(fin(j)).replace(".", "").replace(/0+$/, ""), annonce = j => j.montants.some(([a]) => a.faits.objet?.includes("capital")), virgule = (j, b) => chiffres(j).length > 2 && chiffres(j) === chiffres(b);
+  jours = jours.filter((j, i) => { const a = jours[i - 1], b = jours[i + 1]; return !(a && b && Math.abs(fin(b) / fin(a) - 1) < 0.001 && (fin(j) / fin(a) > 4 || fin(j) / fin(a) < 0.25) && (!annonce(j) || virgule(j, a) || virgule(j, b))); });
   const mouvements = [];
   let ref = null;
   for (const j of jours) {
@@ -79,7 +82,9 @@ export function deriver(annonces) {
 
   /* Qui préside, qui siège, qui contrôle les comptes : seulement des sociétés. */
   let presidents = null, conseil = null, cabinets = null, cabinetsTus = 0, formeConnue = null, nomConnu = null;
-  const projets = new Map();
+  const projets = new Map(), partis = new Map(), cleDe = x => `${x.role}/${(x.role === "commissaire" ? cleCabinet : cleSociete)(x.nom)}`;
+  // qui est parti puis nommé à nouveau arrive une seconde fois ; être cité ne suffit pas, une liste recopiée garde parfois un ancien
+  const revient = (x, date, ans = 0) => x.sens === "arrive" && partis.has(cleDe(x)) && ecartAnnees(partis.get(cleDe(x)), date) >= ans;
   for (const a of L) {
     const f = a.faits;
     if (f.admin) {
@@ -87,7 +92,7 @@ export function deriver(annonces) {
       const P = de("president");
       if (P.length) {
         const ici = P.filter(x => x.sens !== "part" && x.nom), connus = presidents || new Set();
-        const nouvelles = ici.filter(x => !connus.has(cleSociete(x.nom)));
+        const nouvelles = ici.filter(x => !connus.has(cleSociete(x.nom)) || revient(x, a.date));
         if (nouvelles.length && (presidents || nouvelles.some(x => x.sens === "arrive"))) noter(a, "presidence_societe", { nom: nouvelles[0].nom });
         else if (P.some(x => x.sens === "arrive" && !x.nom)) noter(a, "presidence_personne");
         presidents = connus; for (const x of ici) presidents.add(cleSociete(x.nom));
@@ -95,7 +100,7 @@ export function deriver(annonces) {
       const C = de("conseil");
       if (C.length) {
         const ici = C.filter(x => x.sens !== "part" && x.nom), connus = conseil || new Set();
-        const nouvelles = ici.filter(x => !connus.has(cleSociete(x.nom)) && (conseil || x.sens === "arrive"));
+        const nouvelles = ici.filter(x => (!connus.has(cleSociete(x.nom)) || revient(x, a.date)) && (conseil || x.sens === "arrive"));
         [...new Map(nouvelles.map(x => [cleSociete(x.nom), x])).values()].forEach((x, i) => noter(a, "conseil_entree", { nom: x.nom }, i ? `.${i}` : ""));
         [...new Map(C.filter(x => x.sens === "part" && x.nom).map(x => [cleSociete(x.nom), x])).values()].forEach((x, i) => noter(a, "conseil_sortie", { nom: x.nom }, i ? `.${i}` : ""));
         conseil = connus; for (const x of ici) conseil.add(cleSociete(x.nom));
@@ -103,7 +108,7 @@ export function deriver(annonces) {
       const K = de("commissaire");
       if (K.length) {
         const ici = K.filter(x => x.sens !== "part" && x.nom), connus = cabinets || new Set();
-        const nouveaux = ici.filter(x => !connus.has(cleCabinet(x.nom)));
+        const nouveaux = ici.filter(x => !connus.has(cleCabinet(x.nom)) || revient(x, a.date, 1));         // reconduit dans l'année, ce n'est pas un nouveau
         // un commissaire dont le nom ne s'affiche pas (une personne) compte aussi : sinon la fiche dirait « pas de nouveau commissaire »
         const tus = K.filter(x => x.sens !== "part" && !x.nom).length;
         if (nouveaux.length && (cabinets || nouveaux.some(x => x.sens === "arrive"))) noter(a, "commissaire", { nom: nouveaux[0].nom });
@@ -112,9 +117,11 @@ export function deriver(annonces) {
       }
       const D = de("direction").concat(de("gerant"));
       if (D.some(x => x.sens === "arrive") || D.some(x => x.sens === "part")) noter(a, "direction", { arrive: D.some(x => x.sens === "arrive"), part: D.some(x => x.sens === "part") });
+      for (const x of f.admin) if (x.nom && x.sens === "part") partis.set(cleDe(x), a.date);
+      for (const x of f.admin) if (x.nom && x.sens !== "part") partis.delete(cleDe(x));
     }
     if (f.depot) noter(a, "comptes", { cloture: f.depot.cloture, confidentiel: f.depot.confidentiel, consolide: f.depot.consolide, delai: ecartJours(f.depot.cloture, a.date) });
-    if (f.jugement && /Proc[ée]dure/i.test(a.famille)) noter(a, "procedure", { nature: f.jugement.nature, date: f.jugement.date, ouverture: OUVERTURE.test(f.jugement.nature) && !FIN.test(f.jugement.nature), fin: FIN.test(f.jugement.nature) });
+    if (f.jugement && /Proc[ée]dure/i.test(a.famille)) noter(a, "procedure", { nature: f.jugement.nature, date: jourValide(f.jugement.date), ouverture: OUVERTURE.test(f.jugement.nature) && !FIN.test(f.jugement.nature) && !ETAPE.test(f.jugement.nature), plan: PLAN.test(f.jugement.nature), fin: FIN.test(f.jugement.nature) });
     if (a.famille === "Radiations") noter(a, "radiation");
     if (a.famille === "Ventes et cessions") {
       const x = f.acte || {};
@@ -173,7 +180,7 @@ export function rachatsDe(evenements, cloture, hausse = 0, nom = "") {
   return L.filter(r => r.sens === premier);
 }
 const NOM_DE_FILIALE = /\bFRANCE(?:\s+(?:SASU?|SARL|SA|S\.?A\.?S\.?|HOLDING))?$/i;
-export function synthetiser({ nom = "", exercices, liasses = [], capitaux = [], finances, clotures = [], creation = null, evenements, mouvements, organes, mere = null, aujourdhui }) {
+export function synthetiser({ nom = "", exercices, liasses = [], capitaux = [], finances, clotures = [], creation = null, evenements, mouvements, organes, mere = null, francaise = false, aujourdhui }) {
   const serie = serieComplete({ exercices, liasses, capitaux, finances, clotures, creation });
   const groupe = groupeDe({ exercices, liasses, capitaux }, serie);
   const der = serie.at(-1) || null, plein = serie.findLast(e => e.ca > 0) || null, avecEbit = serie.findLast(e => e.ebit != null) || null;
@@ -187,9 +194,10 @@ export function synthetiser({ nom = "", exercices, liasses = [], capitaux = [], 
   const depots = ev("comptes").sort((a, b) => (a.date < b.date ? 1 : -1));
   const derniereCloture = [der?.cloture, ...depots.map(e => e.detail.cloture)].filter(Boolean).sort().at(-1) || null;
   const dernierDepot = depots.find(e => e.detail.cloture === derniereCloture && !e.detail.consolide) || depots[0];
-  const procedures = ev("procedure"), ouverte = procedures.find(e => e.detail.ouverture), close = procedures.find(e => e.detail.fin);
-  const enProcedure = !!ouverte && !(close && close.date >= ouverte.date) && ecartAnnees(ouverte.date, aujourdhui) < 10;
   const fermee = ev("radiation").length > 0;
+  // un plan dure dix ans au plus ; une liquidation close faute d'actif dissout la société : l'alerte reste jusqu'à la radiation
+  const procedures = ev("procedure"), ouverte = procedures.find(e => e.detail.ouverture || e.detail.plan), close = procedures.find(e => e.detail.fin), finie = close && !(ouverte?.date >= close.date);
+  const enCours = finie ? (SANS_ACTIF.test(close.detail.nature) && !fermee ? close : null) : ouverte && ecartAnnees(ouverte.date, aujourdhui) < 10 ? ouverte : null;
 
   const entrees = mouvements.filter(m => m.variation >= HAUSSE_MIN && m.variation <= HAUSSE_MAX && ecartAnnees(m.date, aujourdhui) <= ANNEES_VUES);
   const baisses = mouvements.filter(m => m.variation <= -BAISSE_MIN), hausses = mouvements.filter(m => m.variation >= BAISSE_MIN);
@@ -205,7 +213,7 @@ export function synthetiser({ nom = "", exercices, liasses = [], capitaux = [], 
   if (ev("dissolution").length && ecartAnnees(ev("dissolution")[0].date, aujourdhui) < 3) c("dissolution", 3, { date: ev("dissolution")[0].date, nom: ev("dissolution")[0].detail.dans?.nom || null });
   const absorbee = ev("fusion").find(e => e.detail.role === "est_absorbee");
   if (absorbee && !fermee && ecartAnnees(absorbee.date, aujourdhui) < 1.5) c("absorption", 3, { date: absorbee.date, nom: absorbee.detail.autres?.[0]?.nom || null });
-  if (enProcedure) c("procedure", 3, { date: ouverte.date, texte: ouverte.detail.nature });
+  if (enCours) c("procedure", 3, { date: enCours.date, texte: enCours.detail.nature });
   else if (procedures.length) c("procedure_passee", 2, { date: procedures[0].date, texte: procedures[0].detail.nature });
   else v("procedure");
   if (derniereCloture && ajouterJours(derniereCloture, 365 + 334) < aujourdhui) c("retard", 2, { cloture: derniereCloture });
@@ -241,14 +249,16 @@ export function synthetiser({ nom = "", exercices, liasses = [], capitaux = [], 
   if (der?.rn < 0) c("perte", 2, { valeur: der.rn, cloture: der.cloture });
   const cab = ev("commissaire")[0];
   if (cab && ecartAnnees(cab.date, aujourdhui) <= 1.5) c("commissaire", 1, { date: cab.date, nom: cab.detail.nom }); else if (evenements.length) v("commissaire");
-  const pres = ev("presidence_societe")[0];
-  if (pres && entrees.length && pres.date > entrees[0].date) c("presidence", 1, { date: pres.date, nom: pres.detail.nom });
   const enPlace = organes.filter(o => !o.parti), chef = enPlace.find(o => o.role === "president");
-  // une présidente sans numéro français est une société étrangère ; un nom en « France » est presque toujours une filiale
-  const filiale = chef && !chef.siren_organe ? chef.nom : NOM_DE_FILIALE.test(nom.trim()) ? "nom" : null;
-  if (filiale) c("filiale", 1, { chef: filiale === "nom" ? null : filiale });
+  // une présidente sans numéro français est une société étrangère ; un nom en « France » est presque toujours une filiale. Une mère française déclarée au registre mondial passe avant : c'est une déclaration, pas une ressemblance.
+  const filiale = francaise ? null : chef && !chef.siren_organe ? chef.nom : NOM_DE_FILIALE.test(nom.trim()) ? "nom" : null;
   // ce que chaque hausse du capital a rapporté à la société, et à quel prix
   const payees = entreesAuCapital({ liasses, exercices, capitaux, mouvements, evenements, groupe: filiale ? "" : groupeDepuis({ nom, organes, evenements, mere }), irreguliers: new Set(serie.filter(e => e.mois).map(e => e.cloture)), aujourdhui }), prix = payees.findLast(e => e.prix);
+  // l'investisseur supposé date de la première hausse, sauf si le bilan montre que personne n'y a payé de prime et qu'une autre a suivi
+  const premiere = entrees.find(m => payees.find(e => e.date === m.date)?.preuve !== "aucune") || entrees[0];
+  const pres = ev("presidence_societe")[0];
+  if (pres && premiere && pres.date > premiere.date) c("presidence", 1, { date: pres.date, nom: pres.detail.nom });
+  if (filiale) c("filiale", 1, { chef: filiale === "nom" ? null : filiale });
   const fonds = enPlace.filter(o => o.role !== "commissaire" && estInvestisseur(o));
   cloche.sort((a, b) => b.gravite - a.gravite);
 
@@ -256,13 +266,13 @@ export function synthetiser({ nom = "", exercices, liasses = [], capitaux = [], 
     cloture: base?.cloture || der?.cloture || null, consolide: base?.consolide ? 1 : 0, ca: base?.ca ?? null, ebe: base?.ebe ?? null, ebit: base?.ebit ?? null, rn: (base || der)?.rn ?? null,
     croissance: base?.croissance ?? null, croissance3: il3 ? (base.ca / il3.ca) ** (1 / 3) - 1 : null, marge: base?.marge ?? null, mois: (base || der)?.mois ?? null, mois_avant: base && !base.mois ? base.heurt ?? null : null,
     clients_jours: base?.clients_jours ?? null, autonomie: der && !der.simplifie ? der.autonomie : null, masque: der && !base ? (der.illisible ? 2 : 1) : 0, confidentiel: dernierDepot?.detail.confidentiel ? 1 : 0,
-    inv_depuis: entrees[0]?.date || null, inv_hausse: entrees[0]?.variation ?? null, inv_nombre: entrees.length,
+    inv_depuis: premiere?.date || null, inv_hausse: premiere?.variation ?? null, inv_nombre: entrees.length,
     baisse_date: baisse?.date || null, baisse: baisse?.variation ?? null, hausse_date: hausse?.date || null, hausse: hausse?.variation ?? null, double_signe: signe ? 1 : 0,
     investisseur: fonds.map(o => o.nom).join(" ; ") || null, inv_agree: fonds.some(o => o.agrement) ? 1 : 0, inv_preuve: preuveDe(payees.filter(e => entrees.some(m => m.date === e.date))),
     entrees: JSON.stringify(payees), prix: prix?.prix ?? null, prix_le: prix?.date ?? null, president: chef?.nom || null, filiale,
     cloche: JSON.stringify(cloche), verifie: JSON.stringify(verifie), nb_cloche: cloche.filter(x => x.gravite >= 2).length, grave: cloche.some(x => x.gravite === 3) ? 1 : 0,
     groupe_le: groupe?.cloture ?? null, groupe_ca: groupe?.ca ?? null, groupe_ebit: groupe?.ebit ?? null, groupe_rn: groupe?.rn ?? null,
     bilan_le: fin?.cloture || null, tresorerie: bilan?.tresorerie ?? null, dettes: bilan?.dettes ?? null, nette: bilan?.nette ?? null, avance: bilan?.avance ?? null, export: bilan?.export ?? null, facture, facture_hausse: factureHausse,
-    procedure: enProcedure ? 1 : 0, fermee: fermee ? 1 : 0, dernier: evenements.find(e => e.poids >= 2)?.date || null,
+    procedure: enCours ? 1 : 0, fermee: fermee ? 1 : 0, dernier: evenements.find(e => e.poids >= 2)?.date || null,
   };
 }

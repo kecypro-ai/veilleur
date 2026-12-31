@@ -133,7 +133,7 @@ export const CHEZ_VOUS = [["", "Non écartées"], ["neuves", "Pas encore triées
 const n = (x, f = 1) => { const v = Number(String(x || "").replace(",", ".")); return x && Number.isFinite(v) ? v * f : null; };
 export function lister(b, { espace, criteres }, p, aujourdhui = jourLocal()) {
   const t = toutes(b), c = criteresDe(criteres), ex = examens(b, espace, criteres, aujourdhui), suivis = suivisDe(b, espace), sans = sansCritere(c);
-  const f = { q: (p.get("q") || "").slice(0, 80), metier: p.get("metier") || "", region: p.get("region") || "", ebe: n(p.get("ebe"), 1e6), ebit: n(p.get("ebit"), 1e6), ca: n(p.get("ca"), 1e6), croissance: n(p.get("croissance"), 0.01), investisseur: n(p.get("investisseur")), mouvement: p.get("mouvement") || "", depuis: n(p.get("depuis")) || 90, criteres: p.get("criteres") === "1", filiales: p.get("filiales") === "1", chez: CHEZ_VOUS.some(([v]) => v === p.get("chez")) ? p.get("chez") : "" };
+  const f = { q: (p.get("q") || "").slice(0, 80), metier: p.get("metier") || "", region: p.get("region") || "", ebe: n(p.get("ebe"), 1e6), ebit: n(p.get("ebit"), 1e6), ca: n(p.get("ca"), 1e6), croissance: n(p.get("croissance"), 0.01), investisseur: n(p.get("investisseur")), mouvement: p.get("mouvement") || "", depuis: n(p.get("depuis")) || 90, criteres: p.get("criteres") === "1", filiales: p.get("filiales") === "1" || (p.get("criteres") === "1" && !c.sans_filiale), chez: CHEZ_VOUS.some(([v]) => v === p.get("chez")) ? p.get("chez") : "" };
   let l = t.lignes;
   const mots = cleRecherche(f.q).split(" ").filter(Boolean);
   if (mots.length) { const colle = mots.join(""); l = l.filter(s => mots.every(m => s.recherche.includes(m)) || (/^\d{3,}$/.test(colle) && s.siren.startsWith(colle)) || (colle.length > 3 && s.recherche.replace(/ /g, "").includes(colle))); }
@@ -157,11 +157,11 @@ export function lister(b, { espace, criteres }, p, aujourdhui = jourLocal()) {
 export const dernierMouvement = (b, siren) => { const e = b.un("SELECT * FROM evenement WHERE siren = ? ORDER BY poids >= 2 DESC, date DESC, poids DESC LIMIT 1", siren); return e ? lire(e) : null; };
 
 /* Deux vraies lignes pour la page publique, sans nom : un mouvement récent, et une société qui aurait été écartée l'an dernier comme trop petite.
-   Jamais une société suivie, écartée ou lue à la main dans un espace. */
+   Jamais une société suivie, écartée, notée, liée ou lue à la main dans un espace. */
+const PRISES = ["suivi", "dossier", "note", "controle", "acte", "pile", "lien"].map(t => `SELECT siren FROM ${t}`).concat("SELECT lie FROM lien").join(" UNION ");
 export function exemplesPublics(b, aujourdhui = jourLocal()) {
-  const t = toutes(b), cle = `${b.valeur("SELECT count(*) || ':' || coalesce(max(maj), '') FROM suivi")}:${aujourdhui}`;
+  const t = toutes(b), prises = new Set(b.tous(PRISES).map(x => x.siren)), cle = `${[...prises].join()}:${aujourdhui}`;
   if (t.exemples?.cle === cle) return t.exemples.liste;
-  const prises = new Set(b.tous("SELECT siren FROM suivi UNION SELECT siren FROM dossier").map(x => x.siren));
   const nette = s => s && !prises.has(s.siren) && !s.filiale && !s.fermee && !s.procedure && !s.grave && s.ca != null && s.ebe != null && s.croissance != null && !comptesVieux(s, aujourdhui);
   const mouvement = b.tous("SELECT * FROM evenement WHERE nature = 'capital_baisse' AND date >= ? ORDER BY date DESC LIMIT 200", ajouterJours(aujourdhui, -120)).map(lire).map(e => ({ s: t.parSiren.get(e.siren), e })).find(x => nette(x.s) && x.s.ebe >= 1e6 && x.s.croissance > 0 && x.e.detail.variation > -0.6);
   const avant = b.q("SELECT ebe, cloture FROM exercice WHERE siren = ? AND cloture < ? AND ebe IS NOT NULL ORDER BY cloture DESC LIMIT 1");

@@ -53,7 +53,7 @@ Plus tôt le même jour : un lien piégé pouvait envoyer ailleurs juste après 
 | Frein | Par quart d'heure : 8 essais par adresse et par machine, 30 par machine, 100 par adresse en tout. Exports, recherches et invitations freinés aussi. |
 | Formulaires | Origine vérifiée, jeton lié à la session, 200 Ko au plus. Un seul envoi de fichier, le PDF d'un acte ou de comptes. |
 | Pages | Tout texte inséré est neutralisé. Aucun script glissé dans une page n'est exécuté (politique de contenu stricte). Exports protégés contre les formules piégées. |
-| Noms de personnes | Retirés avant l'enregistrement, avec la liste des prénoms de l'Insee. Contrôlé sur les 27 179 textes d'annonces de la base, et sur 48 000 noms fabriqués. Ce qui reste douteux est tu. |
+| Noms de personnes | Retirés avant l'enregistrement, avec la liste des prénoms de l'Insee. Le 31 décembre 2026, une relecture en a trouvé 14 qui avaient échappé aux règles, dans des textes d'annonces, des objets de marchés et le registre. Les règles sont resserrées, et `relire` les applique aussi à ce qui était déjà rangé. Essayé sur 151 020 noms fabriqués avec des prénoms rares : 36 passent encore, contre 30 225 avant. Un prénom absent de la liste peut donc passer. Ce qui reste douteux est tu. |
 | Base | Requêtes à paramètres partout. |
 | Erreurs | Le visiteur voit une phrase, le détail va dans le journal. |
 | Dépendances | Aucune, à part Node lui-même. |

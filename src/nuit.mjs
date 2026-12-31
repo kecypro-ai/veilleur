@@ -2,6 +2,7 @@
 import { VENTE, sirenDe, sirensDe } from "./lecture.mjs";
 import { ajouterJours, attendre, duree, instant, jourDe, jourLocal } from "./outils.mjs";
 import { oublierVieux } from "./actes.mjs";
+import { PlacePrise } from "./base.mjs";
 import { MINUTES_BILANS } from "./config.mjs";
 import { SOURCES, aCompleter, completer, decouvrir, enregistrerAnnonces, enregistrerFiche, lireAcheteurs, lireBilans, lireComptes, lireEffectifs, lireGerants, lireGroupes, lireHistoire, lireMarches, lireTetes, lireUnivers, accorderTetes, enregistrerAnnoncesTetes, recalculer } from "./moteur.mjs";
 import { preparerCourriers } from "./courrier.mjs";
@@ -144,7 +145,7 @@ export async function lireNuit(b, { declencheur = "manuel", dire = () => {}, cou
     oublierVieux(b, jourMeme);
     if (sauvegarde) await etape("Sauvegarde", () => b.sauvegarder());
     etat = erreurs.length ? "partielle" : "complete";
-  } catch (e) { erreurs.push(e.message); dire(`ÉCHEC : ${e.message}`); }
+  } catch (e) { if (e instanceof PlacePrise) etat = "interrompue"; erreurs.push(e.message); dire(`ÉCHEC : ${e.message}`); }
   finally {
     b.faire("UPDATE nuit SET fin = ?, etat = ?, bilan = ?, erreurs = ? WHERE id = ?", instant(), etat, JSON.stringify(bilan), JSON.stringify(erreurs.slice(0, 40)), nuit);
     b.liberer();

@@ -30,7 +30,7 @@ const LIGNES = [
   ["Capital et primes", "DA + DB", d => d.apports, montant],
   ["Sorti vers les actionnaires", "estimé", d => (d.flux < 0 ? -d.flux : null), montant],
   ["Entré par les actionnaires", "estimé", d => (d.flux > 0 ? d.flux : null), montant],
-  ["Titres d'autres sociétés", "CU", d => (d.titres > 0.05 * d.total ? d.titres : null), montant],
+  ["Titres d'autres sociétés", "CU", d => (d.titres_nets > 0.05 * d.total ? d.titres_nets : null), montant],
   ["Prêté à d'autres sociétés", "BB + BF", d => (d.prets > 0.02 * d.total ? d.prets : null), montant],
   ["Autres créances", "BZ", d => (d.creances > 0.15 * d.total ? d.creances : null), montant],
   ["Part de l'export", "FK / FL", d => d.export, v => part(v)],

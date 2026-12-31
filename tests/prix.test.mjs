@@ -35,6 +35,9 @@ test("un cas propre : l'argent, la part, le prix, et le CA du même exercice", (
   const [e] = jouer(); assert.deepEqual([e.argent, e.prix, e.ca, e.preuve, e.raison], [1_000_000, 11_000_000, 4_000_000, "prime", undefined]); assert.equal(e.part, 10_000 / 110_000); assert.match(direEntree(e).calcul, /^Soit 2,8 fois le CA .*2022\.$/);
 });
 test("un bilan déposé en milliers donne le même prix", () => { const [e] = jouer({ unite: 1000 }); assert.equal(e.prix, 11_000_000); });
+test("le premier bilan en milliers, le second en euros : l'arrondi du capital ne gonfle pas le prix", () => {
+  const avant = { ...AVANT, DA: 99_600 }, apres = { ...APRES, DA: 103_000, DB: 996_600 }, prix = unite => jouer({ liasses: [bilan("2021-12-31", avant, unite), bilan("2022-12-31", apres)], mouvements: [hausse("2022-06-10", 99_600, 103_000)] })[0].prix; assert.equal(prix(1), 30_294_118); assert.equal(prix(1000), 30_294_118);
+});
 test("un bilan manque", () => {
   raison({ liasses: [bilan("2022-12-31", APRES)] }, "avant", "prime"); raison({ liasses: [bilan("2021-12-31", AVANT)] }, "bilan"); raison({ liasses: [] }, "avant");
   raison({ liasses: [bilan("2025-12-31", AVANT)], mouvements: [hausse("2026-10-05", 100_000, 110_000)] }, "a_venir");

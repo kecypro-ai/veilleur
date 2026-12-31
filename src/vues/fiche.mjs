@@ -111,7 +111,7 @@ export function pageFiche(ctx, f, examen) {
   const depuis = f.suivi && f.suivi.statut !== "ecartee" ? f.evenements.filter(e => e.lu > f.suivi.depuis && ecartJours(f.suivi.depuis, e.date) >= -10) : [];
   const forts = f.evenements.filter(e => e.poids >= 2), tous = f.evenements, autreNom = s.enseigne && cleSociete(s.enseigne) !== cleSociete(s.nom) ? s.enseigne : "";
   const corps = h`<header class="fiche-tete" data-societe="${s.siren}"><div><h1>${s.nom}</h1><p>${identite}.</p>${autreNom ? h`<p class="meta">Aussi connue comme ${autreNom}</p>` : ""}</div><div class="fiche-actions">${actions(ctx, s, f.suivi, { retour: f.retour })}<a class="bouton petit" href="/societe/${s.siren}/appel">${icone("appel")}Fiche d'appel</a></div></header>
-    ${s.fermee || s.procedure ? h`<p class="annonce annonce-non" role="alert">${icone("alerte")}${s.fermee ? "Cette société est radiée du registre." : "Une procédure est ouverte contre cette société."}</p>` : ""}
+    ${s.fermee || s.procedure ? h`<p class="annonce annonce-non" role="alert">${icone("alerte")}${s.fermee ? "Cette société est radiée du registre." : s.cloche.some(c => c.code === "procedure" && /insuffisance d.actif/i.test(c.texte)) ? "Cette société a été liquidée, faute d'actif." : "Une procédure est ouverte contre cette société."}</p>` : ""}
     <div id="de-retour" data-vivante>${f.retour ? h`<div class="annonce annonce-retour">${icone("revenir")}${phraseRetour({ suivi: f.suivi, retour: f.retour }, f.retour.evenement ? preuve(f.retour.evenement.annonce) : "")}</div>` : ""}</div>
     <div class="fiche"><div class="fiche-corps">
       ${f.dossier ? blocDossier(f.dossier) : ""}
