@@ -50,7 +50,7 @@ L'écart va toujours dans le même sens pour deux raisons : les frais de l'opér
 - **Chaque bilan est recompté.** L'actif doit égaler le passif, et chaque total ses lignes. Sur 22 923 bilans, 95 % tombent juste partout. Pour les autres, le chiffre douteux n'est pas montré.
 - **Deux sources qui ne se copient pas.** Le capital du bilan est comparé à celui des annonces légales. Ils sont d'accord dans 96 % des cas, sur 17 996 bilans.
 - **Une supposition reste une supposition.** « Un investisseur est probablement là » n'est jamais écrit comme un fait.
-- **Pas de nom de personne.** Ils sont retirés dès la lecture. Dans le doute, Veilleur se tait, même si c'est une société qui porte ce nom.
+- **Pas de nom de personne.** Ils sont retirés dès la lecture. Dans le doute, Veilleur se tait, même si c'est une société qui porte ce nom. Seules les sociétés suivies gardent le leur.
 
 ## L'IA recopie, les calculs vérifient, une personne signe
 
